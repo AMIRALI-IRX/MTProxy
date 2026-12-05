@@ -1,0 +1,23 @@
+const http = require('http'); const fs = require('fs');
+const get = (p) => new Promise((res, rej) => http.get('http://127.0.0.1:9333' + p, r => { let d = ''; r.on('data', c => d += c); r.on('end', () => res(d)); }).on('error', rej));
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const list = JSON.parse(await get('/json/list'));
+  const t = list.filter(x => x.type === 'page').pop();
+  const ws = new WebSocket(t.webSocketDebuggerUrl);
+  await new Promise(r => ws.addEventListener('open', r, { once: true }));
+  let id = 0; const pending = new Map();
+  ws.addEventListener('message', ev2 => { const o = JSON.parse(ev2.data); if (o.id && pending.has(o.id)) { pending.get(o.id)(o); pending.delete(o.id); } });
+  const send = (m, p = {}) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method: m, params: p })); });
+  const ev = async (e) => { const r = await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); return r.result?.result?.value; };
+  const shot = async (n) => { const s = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 360, height: 300, scale: 2 } }); fs.writeFileSync('/home/hatch/workspace/' + n, Buffer.from(s.result.data, 'base64')); };
+  await send('Runtime.enable'); await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 2, mobile: true });
+  await ev(`(()=>{try{localStorage.setItem('mtp-theme','dark');localStorage.setItem('mtp-lang','fa')}catch(e){} return 1})()`);
+  await send('Page.reload', { ignoreCache: true }); await sleep(2800);
+  console.log('header geometry:', await ev(`(()=>{const m=document.getElementById('menuBtn').getBoundingClientRect();const tools=[...document.querySelectorAll('.head-tools .htool')].map(b=>{const r=b.getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height)+'@'+Math.round(r.x)});return 'menu@'+Math.round(m.x)+' w='+Math.round(m.width)+' | tools: '+tools.join(' ')})()`));
+  console.log('drawer has theme/lang rows:', await ev(`[...document.querySelectorAll('#drawer [onclick]')].some(b=>/toggleTheme|toggleLang/.test(b.getAttribute('onclick')))`));
+  console.log('mon labels:', await ev(`[...document.querySelectorAll('.stat .label')].map(e=>e.textContent.trim()).join(' | ')`));
+  await shot('MTProxy-v040-header.png');
+  process.exit(0);
+})().catch(e => { console.error('FATAL', e.message); process.exit(1); });

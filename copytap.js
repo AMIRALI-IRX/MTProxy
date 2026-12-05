@@ -1,0 +1,25 @@
+const http = require('http');
+const get = (p) => new Promise((res, rej) => http.get('http://127.0.0.1:9333' + p, r => { let d = ''; r.on('data', c => d += c); r.on('end', () => res(d)); }).on('error', rej));
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const list = JSON.parse(await get('/json/list'));
+  const t = list.filter(x => x.type === 'page').pop();
+  const ws = new WebSocket(t.webSocketDebuggerUrl);
+  await new Promise(r => ws.addEventListener('open', r, { once: true }));
+  let id = 0; const pending = new Map();
+  ws.addEventListener('message', ev2 => { const o = JSON.parse(ev2.data); if (o.id && pending.has(o.id)) { pending.get(o.id)(o); pending.delete(o.id); } });
+  const send = (m, p = {}) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method: m, params: p })); });
+  const ev = async (e) => { const r = await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); return r.result?.result?.value; };
+  const tapAt = async (x, y) => { await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(70); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  await send('Runtime.enable'); await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 2, mobile: true });
+  await send('Page.navigate', { url: 'http://127.0.0.1:18085/' }); await sleep(2200);
+  await ev(`showView('subs')`); await sleep(1500);
+  await ev(`(()=>{try{Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true})}catch(e){} return 1})()`);
+  await ev(`(()=>{const b=document.querySelector('.amenu > button');b.scrollIntoView({block:'center'});rowMenu(b,null);return 1})()`); await sleep(400);
+  const rect = JSON.parse(await ev(`(()=>{const b=document.querySelector('.adrop.open button[data-link]');if(!b)return '{}';const r=b.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,txt:b.textContent})})()`));
+  console.log('tapping copy item at', JSON.stringify(rect));
+  await tapAt(rect.x, rect.y); await sleep(500);
+  console.log('button label after REAL tap:', await ev(`(()=>{const b=document.querySelector('.adrop button[data-link]');return b?b.textContent:'(menu closed)'})()`));
+  process.exit(0);
+})().catch(e => { console.error('FATAL', e.message); process.exit(1); });

@@ -1,0 +1,36 @@
+const http = require('http'); const fs = require('fs');
+const get = (p) => new Promise((res, rej) => http.get('http://127.0.0.1:9333' + p, r => { let d = ''; r.on('data', c => d += c); r.on('end', () => res(d)); }).on('error', rej));
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const list = JSON.parse(await get('/json/list'));
+  const t = list.filter(x => x.type === 'page').pop();
+  const ws = new WebSocket(t.webSocketDebuggerUrl);
+  await new Promise(r => ws.addEventListener('open', r, { once: true }));
+  let id = 0; const pending = new Map();
+  ws.addEventListener('message', ev2 => { const o = JSON.parse(ev2.data); if (o.id && pending.has(o.id)) { pending.get(o.id)(o); pending.delete(o.id); } });
+  const send = (m, p = {}) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method: m, params: p })); });
+  const ev = async (e) => { const r = await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); return r.result?.result?.value; };
+  const shot = async (n) => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync('/home/hatch/workspace/' + n, Buffer.from(s.result.data, 'base64')); };
+  await send('Runtime.enable'); await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 2, mobile: true });
+  await send('Page.navigate', { url: 'http://127.0.0.1:18085/' }); await sleep(2400);
+  await ev(`(()=>{try{localStorage.setItem('mtp-lang','en');localStorage.setItem('mtp-theme','light')}catch(e){} return 1})()`);
+  await send('Page.reload', { ignoreCache: true }); await sleep(2600);
+  await ev(`openSubModal()`); await sleep(700);
+  await ev(`(()=>{const sv={name:'wby8a23pom',link_secure:'https://t.me/proxy?server=178.83.45.165&port=8443&secret=dd00112233445566778899aabbccddeeff'};
+    document.getElementById('doneName').textContent=sv.name;
+    document.getElementById('doneLinks').innerHTML='<label class="flabel">'+sv.name+'</label><div class="linkbox"><input id="doneLink0" readonly value="'+sv.link_secure+'"><button class="btn neutral mini" onclick="copyText(\\'doneLink0\\',this)">Copy</button></div>';
+    document.getElementById('doneOpen').href=sv.link_secure;
+    document.getElementById('subFormView').style.display='none';
+    document.getElementById('subDoneView').style.display='';return 1})()`);
+  await sleep(500);
+  const gap = await ev(`(()=>{const lb=document.querySelector('.linkbox').getBoundingClientRect();const ac=document.querySelector('#subDoneView .modal-actions').getBoundingClientRect();return Math.round(ac.top-lb.bottom)})()`);
+  console.log('gap between link row and action bar (px):', gap);
+  await shot('MTProxy-v034-done-light.png');
+  // ambient layer check: scroll the monitoring page down and confirm the fixed layer is present
+  await ev(`closeSubModal()`); await ev(`showView('home')`); await sleep(1000);
+  await ev(`window.scrollTo(0,650)`); await sleep(600);
+  console.log('ambient ::before:', await ev(`(()=>{const b=getComputedStyle(document.body,'::before');return b.position+' / bg set: '+(b.backgroundImage.length>20)})()`));
+  await shot('MTProxy-v034-home-scrolled.png');
+  process.exit(0);
+})().catch(e => { console.error('FATAL', e.message); process.exit(1); });

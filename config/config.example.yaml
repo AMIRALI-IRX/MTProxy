@@ -1,0 +1,10 @@
+proxy:
+  public_host: ""  # public IP or domain used in connection links (auto-detected at install)
+  port: 443
+  container_name: mtproxy-pro
+panel:
+  # 0.0.0.0 exposes the panel at http://SERVER_IP:8080.
+  # Use 127.0.0.1 when access must be SSH-tunnel-only.
+  bind: 0.0.0.0
+  port: 8080
+  authentication: HTTP Basic

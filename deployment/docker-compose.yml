@@ -1,0 +1,39 @@
+services:
+  mtproxy:
+    image: telegrammessenger/proxy:latest
+    container_name: mtproxy-pro
+    restart: unless-stopped
+    environment:
+      SECRET: ${MTPROXY_SECRET}
+      TAG: ${MTPROXY_TAG:-}
+    ports:
+      - "${MTPROXY_PORT:-443}:443"
+  panel:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    container_name: mtproxy-pro-panel
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      MTPROXY_CONTAINER: mtproxy-pro
+      PANEL_DB: /data/panel.db
+    ports:
+      # 0.0.0.0 makes the panel reachable at http://SERVER_IP:PANEL_PORT.
+      # Set PANEL_BIND=127.0.0.1 for SSH-tunnel-only deployments.
+      - "${PANEL_BIND:-0.0.0.0}:${PANEL_PORT:-8080}:8000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - panel-data:/data
+      - /var/lib/mtproxy-pro/telemt:/var/lib/mtproxy-pro/telemt
+    group_add:
+      - "${DOCKER_GID:-999}"
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+volumes:
+  panel-data:
