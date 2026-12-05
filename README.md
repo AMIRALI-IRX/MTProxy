@@ -28,10 +28,10 @@ A hardened, bilingual (فارسی / English) web panel for running Telegram's of
 > **Honest limits:** the official MTProxy engine meters traffic per instance, not per user, and cannot attribute connections to individual secrets — so this panel never fabricates per-user traffic counters, and the IP count is the plan's recorded allowance rather than a protocol-level cap. Expiry, suspension and user revocation are fully enforced, because those are controlled by which secrets the container runs with.
 
 
-## Screenshots
+## Preview
 
 <p align="center">
-  <img src="docs/screenshots/panel.png" alt="MTProxy management panel">
+  <img src="docs/screenshots/panel.png" alt="MTProxy — high-performance Telegram proxy">
 </p>
 
 ## Install on Ubuntu/Debian
