@@ -66,4 +66,4 @@ release, what was verified as already sound, and the known limitations.
 
 Found a vulnerability? Please open a GitHub issue with the label
 `security` — or, for sensitive details, contact the maintainer privately
-through GitHub first. See SECURITY.md.
+through GitHub first. See [`.github/SECURITY.md`](../.github/SECURITY.md).

@@ -7,7 +7,8 @@
 **A hardened, bilingual (فارسی / English) control panel for Telegram's official MTProxy.**
 Create a proxy, hand out a Telegram link, and run the whole thing from one clean console.
 
-[![Version](https://img.shields.io/badge/version-0.0.1-2f81f7?style=flat-square)](#)
+[![CI](https://github.com/AMIRALI-IRX/MTProxy/actions/workflows/ci.yml/badge.svg)](https://github.com/AMIRALI-IRX/MTProxy/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/AMIRALI-IRX/MTProxy?style=flat-square&color=3fb950)](https://github.com/AMIRALI-IRX/MTProxy/releases)
 [![License](https://img.shields.io/badge/license-MIT-3fb950?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12-3776ab?style=flat-square)](#)
 [![Docker](https://img.shields.io/badge/docker-required-2496ed?style=flat-square)](#)
@@ -160,19 +161,21 @@ Subscriptions and customers are managed in the web panel, not the terminal.
 
 ## 🔌 API
 
-Versioned REST API under `/api/v1` — session cookie, HTTP Basic, or a personal API token. It covers proxy status and lifecycle, subscriptions CRUD with a real container re-apply on every change, traffic history with CSV export, audit log search, settings, and backups with restore. Full endpoint table: **[API.md](API.md)**. OpenAPI docs are intentionally disabled.
+Versioned REST API under `/api/v1` — session cookie, HTTP Basic, or a personal API token. It covers proxy status and lifecycle, subscriptions CRUD with a real container re-apply on every change, traffic history with CSV export, audit log search, settings, and backups with restore. Full endpoint table: **[docs/API.md](docs/API.md)**. OpenAPI docs are intentionally disabled.
 
 ## 📚 Documentation
 
-| English | فارسی |
-|---|---|
-| [Installation](INSTALLATION.md) | [نصب](docs/INSTALLATION.fa.md) |
-| [Upgrading](UPGRADE.md) | [ارتقا](docs/UPGRADE.fa.md) |
-| [API reference](API.md) | [مرجع API](docs/API.fa.md) |
-| [Backup & restore](BACKUP_RESTORE.md) | [پشتیبان‌گیری](docs/BACKUP_RESTORE.fa.md) |
-| [Troubleshooting](TROUBLESHOOTING.md) | [عیب‌یابی](docs/TROUBLESHOOTING.fa.md) |
-| [Architecture](docs/ARCHITECTURE.md) | [معماری](docs/ARCHITECTURE.fa.md) |
-| [Security](SECURITY.md) · [audit](SECURITY_AUDIT.md) | [امنیت](docs/SECURITY.fa.md) · [ممیزی](docs/AUDIT.fa.md) |
+Every guide exists in English and Persian. Full index: **[docs/](docs/README.md)**.
+
+| Topic | English | فارسی |
+|---|---|---|
+| Installation | [docs/INSTALLATION.md](docs/INSTALLATION.md) | [نصب](docs/INSTALLATION.fa.md) |
+| Upgrading | [docs/UPGRADE.md](docs/UPGRADE.md) | [ارتقا](docs/UPGRADE.fa.md) |
+| API reference | [docs/API.md](docs/API.md) | [مرجع API](docs/API.fa.md) |
+| Backup & restore | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | [پشتیبان‌گیری](docs/BACKUP_RESTORE.fa.md) |
+| Troubleshooting | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | [عیب‌یابی](docs/TROUBLESHOOTING.fa.md) |
+| Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | [معماری](docs/ARCHITECTURE.fa.md) |
+| Security & audit | [.github/SECURITY.md](.github/SECURITY.md) · [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) | [امنیت](docs/SECURITY.fa.md) · [ممیزی](docs/AUDIT.fa.md) |
 
 ## 🛡 Security
 
@@ -198,7 +201,7 @@ Scripts under `tools/dev/` are throwaway CDP helpers used while building the UI 
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome — read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) first, and keep secrets out of diffs.
+Issues and pull requests are welcome — read [CONTRIBUTING](.github/CONTRIBUTING.md) and the [Code of conduct](.github/CODE_OF_CONDUCT.md) first, and keep secrets out of diffs.
 
 ## 📄 License
 

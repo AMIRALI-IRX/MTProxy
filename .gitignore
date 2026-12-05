@@ -3,6 +3,5 @@ __pycache__/
 .pytest_cache/
 *.db
 /data/
-backups/*
-!backups/.gitkeep
+backups/
 *.log
