@@ -2,16 +2,16 @@ from __future__ import annotations
 
 import re
 import secrets as _secrets
-from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import UTC, datetime, timedelta
 from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
 from .. import config, notify
 from ..db import allocated_gb, audit, db
-from ..engines import apply_proxy_config, port_conflict, sub_port, subscription_view, test_proxy_connection
-from ..engines import current_tag
-from ..security import _ip
+from ..engines import apply_proxy_config, current_tag, port_conflict, sub_port, subscription_view, test_proxy_connection
 from ..schemas import SubscriptionIn
-from ..security import get_admin, require_auth, require_perm, require_role, role_of
+from ..security import _ip, get_admin, require_auth, require_perm, role_of
 from ..utils import utc_now
 
 router = APIRouter()
@@ -43,7 +43,7 @@ def list_subscriptions(username: str = Depends(require_auth)) -> dict[str, Any]:
     with db() as conn:
         rows = conn.execute("SELECT * FROM subscriptions ORDER BY id").fetchall()
     # 24h traffic totals per port, from the per-port samples (one query).
-    _since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    _since = (datetime.now(UTC) - timedelta(hours=24)).isoformat()
     _totals: dict[int, list[float]] = {}
     _last: dict[int, tuple[float, float]] = {}
     with db() as conn:
@@ -108,7 +108,7 @@ def create_subscription(body: SubscriptionIn, request: Request, username: str = 
     expires = ""
     if body.days:
         from datetime import timedelta
-        expires = (datetime.now(timezone.utc) + timedelta(days=body.days)).isoformat()
+        expires = (datetime.now(UTC) + timedelta(days=body.days)).isoformat()
     created = []
     with db() as conn:
         group_id = 0
@@ -166,7 +166,7 @@ def update_subscription(sub_id: int, body: SubscriptionIn, request: Request, use
     expires = ""
     if body.days:
         from datetime import timedelta
-        expires = (datetime.now(timezone.utc) + timedelta(days=body.days)).isoformat()
+        expires = (datetime.now(UTC) + timedelta(days=body.days)).isoformat()
     with db() as conn:
         row = conn.execute("SELECT * FROM subscriptions WHERE id=?", (sub_id,)).fetchone()
         if not row:
@@ -210,7 +210,7 @@ def subscription_traffic(sub_id: int, hours: int = 24, username: str = Depends(r
     if not row:
         raise HTTPException(status_code=404, detail="Subscription not found.")
     port = sub_port(row) or int(config.PROXY_PORT)
-    since = (datetime.now(timezone.utc) - timedelta(hours=max(1, min(int(hours), 168)))).isoformat()
+    since = (datetime.now(UTC) - timedelta(hours=max(1, min(int(hours), 168)))).isoformat()
     with db() as conn:
         rows = conn.execute(
             "SELECT ts, net_in, net_out FROM port_samples WHERE port=? AND ts>=? ORDER BY id",
@@ -252,7 +252,7 @@ def subscription_op(sub_id: int, op: str, request: Request, username: str = Depe
         elif op == "renew":
             from datetime import timedelta
             base = row["expires_at"] if (row["expires_at"] and row["expires_at"] > utc_now()) else utc_now()
-            base_dt = datetime.fromisoformat(base.replace("Z", "+00:00")) if "T" in base else datetime.now(timezone.utc)
+            base_dt = datetime.fromisoformat(base.replace("Z", "+00:00")) if "T" in base else datetime.now(UTC)
             conn.execute("UPDATE subscriptions SET status='active', expires_at=? WHERE id=?",
                          ((base_dt + timedelta(days=30)).isoformat(), sub_id))
         elif op == "delete":

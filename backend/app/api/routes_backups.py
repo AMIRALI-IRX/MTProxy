@@ -5,15 +5,14 @@ import io
 import os
 import re
 import zipfile
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from typing import Any
+
 from .. import backups, config, notify
-from ..db import audit
-from ..db import _enc_key
-from ..security import _ip
-from ..security import require_auth, require_perm, require_role
-from ..utils import utc_now
+from ..db import _enc_key, audit
+from ..security import _ip, require_auth, require_perm, require_role
 
 router = APIRouter()
 

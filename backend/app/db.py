@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import os
 import base64 as _b64
 import hashlib
+import os
 import secrets as _secrets
 import sqlite3
+
 from . import config
 from .utils import utc_now
 

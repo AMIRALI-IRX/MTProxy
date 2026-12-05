@@ -12,7 +12,7 @@ mtproxy logs proxy
 
 - Check the container: `docker ps | grep mtproxy-pro-panel` and its logs
 - Check the port: the panel listens on `PANEL_PORT` from `.env` — and the provider firewall must allow it
-- Changed the port and lost track? `grep PANEL_PORT .env`, or set it again: `mtproxy port 8080`
+- Changed the port and lost track? `grep PANEL_PORT .env`, or set it again: `mtproxy port 3000`
 
 ## Panel answers but every Docker action fails (socket permission)
 

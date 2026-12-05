@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import os
 import sqlite3
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
+
 from . import config
 from .db import _enc_key, audit, db, get_setting
 from .utils import utc_now
@@ -20,7 +20,7 @@ def _backup_dir() -> str:
 
 
 def _make_backup(actor: str, ip: str = "", auto: bool = False) -> dict[str, Any]:
-    name = "mtproxy-backup-" + ("auto-" if auto else "") + datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + ".zip"
+    name = "mtproxy-backup-" + ("auto-" if auto else "") + datetime.now(UTC).strftime("%Y%m%d-%H%M%S") + ".zip"
     path = os.path.join(_backup_dir(), name)
     with db() as conn:
         snap = os.path.join(_backup_dir(), ".snap.db")

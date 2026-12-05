@@ -1,18 +1,19 @@
 from __future__ import annotations
 
 import base64
+import base64 as _b64
 import hashlib
 import hmac
+import secrets as _secrets
 import time
+from typing import Any
+
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+
 from . import config
-from .db import audit, db
-import base64 as _b64
-import secrets as _secrets
-from .db import get_setting, set_setting
+from .db import db, get_setting, set_setting
 from .utils import utc_now
-from typing import Any
 
 security = HTTPBasic(auto_error=False)
 

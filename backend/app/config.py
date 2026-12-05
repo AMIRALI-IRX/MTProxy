@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 import tempfile
 
-
 APP_NAME = "MTProxy"
 APP_VERSION = "0.0.1"
 CONTAINER = os.getenv("MTPROXY_CONTAINER", "mtproxy-pro")

@@ -1,4 +1,8 @@
+import sys
+
+import pytest
 from fastapi.testclient import TestClient
+
 from app import config, engines, main, notify
 
 client = TestClient(main.app)
@@ -252,7 +256,7 @@ def test_qr_removed(monkeypatch, tmp_path):
 
 def test_plan_fields_and_multiuser(monkeypatch, tmp_path):
     _fresh_db(main, monkeypatch, tmp_path)
-    calls = _capture_docker(main, monkeypatch)
+    _capture_docker(main, monkeypatch)
     r = client.post("/api/v1/subscriptions", auth=auth(), json={
         "name": "planuser", "days": 60, "port_name": "port-1", "volume_gb": 50,
         "users": 2, "ip_limit": 2, "coefficient": 1.5})
@@ -526,8 +530,6 @@ def test_port_selection_per_port_container(monkeypatch, tmp_path):
     assert put.json()["subscriptions"][0]["port"] == 9555
     runs2 = [c for c in calls if c and c[0] == "run"]
     assert any("mtproxy-pro-p9555" in c for c in runs2)
-    text = client.post("/login", data={"username": "testadmin", "password": "test-password-123"}).text \
-        if False else None
 
 
 def test_cleanup_never_touches_panel_container(monkeypatch, tmp_path):
@@ -633,6 +635,7 @@ def test_two_factor_fully_removed(monkeypatch, tmp_path):
     assert "totp" not in r.text.lower()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="host metrics are read from /proc (Linux only)")
 def test_status_includes_real_host_metrics(monkeypatch, tmp_path):
     _fresh_db(main, monkeypatch, tmp_path)
     _capture_docker(main, monkeypatch)
@@ -650,6 +653,7 @@ def test_status_includes_real_host_metrics(monkeypatch, tmp_path):
         assert el in text
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="host sampling reads /proc (Linux only)")
 def test_host_history_and_sysinfo(monkeypatch, tmp_path):
     _fresh_db(main, monkeypatch, tmp_path)
     _capture_docker(main, monkeypatch)
@@ -942,7 +946,8 @@ def test_v3210_health_idle_warns_not_fails(monkeypatch, tmp_path):
     _fresh_db(main, monkeypatch, tmp_path)
     _capture_docker(main, monkeypatch)
     import os as _os
-    _bd = _os.path.join(str(tmp_path), "backups"); _os.makedirs(_bd, exist_ok=True)
+    _bd = _os.path.join(str(tmp_path), "backups")
+    _os.makedirs(_bd, exist_ok=True)
     open(_os.path.join(_bd, "mtproxy-backup-20990101-000000.zip"), "wb").close()  # fresh backup -> that check is ok too
     r = client.get("/api/v1/health-checks?lang=fa", auth=auth())
     checks = {c["key"]: c for c in r.json()["checks"]}
@@ -1026,6 +1031,7 @@ def test_v010_session_revoke(monkeypatch):
     client.cookies.clear()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot replace the open SQLite file during restore")
 def test_v010_backup_encryption_roundtrip(monkeypatch):
     monkeypatch.setattr(config, "PANEL_USER", "testadmin")
     monkeypatch.setattr(config, "PANEL_PASSWORD", "test-password-123")
@@ -1153,6 +1159,7 @@ def test_log_stream_first_event(monkeypatch):
     # response body iterator directly; the live stream is verified over
     # real HTTP against the running server instead.
     import anyio
+
     from app.api import routes_proxy
     monkeypatch.setattr(config, "PANEL_USER", "testadmin")
     monkeypatch.setattr(config, "PANEL_PASSWORD", "test-password-123")

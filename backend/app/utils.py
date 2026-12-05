@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from . import config
 import os
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
+from . import config
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def redact(value: str) -> str:

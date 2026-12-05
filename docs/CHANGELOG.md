@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Panel **default port is now `3000`** (was `8080`) everywhere — installer, `.env`, compose, CLI, menu and docs — and an existing install keeps whatever `PANEL_PORT` it already has; `mtproxy port <n>` changes it at any time.
+
+Terminal control finished: `mtproxy ssl status` shows the certificate plus a live HTTPS check, `mtproxy ssl renew` renews on demand, `mtproxy env` prints `.env` with secrets masked, `mtproxy ports` lists exactly which ports the provider firewall must allow, and `mtproxy version` reports the build with the panel/proxy ports. The interactive `MTProxy` menu was rewritten around these: live panel URL (http or https), proxy container state and version in the header, and every action — including certificate issue/status/renew and uninstall behind a confirmation — reachable without remembering flags.
+
+Source hygiene: the panel now has a lint contract (`ruff`, config in `backend/pyproject.toml`) enforced in CI alongside `pytest` and `bash -n` over `scripts/`; `main.py` declares its public surface in `__all__` instead of relying on star imports; `make venv|test|lint|check` wrap the everyday commands; a `.dockerignore` keeps the build context small.
+
 ## 0.0.1 - 2026-11-04 (current release)
 
 Version number reset to 0.0.1 at Lima's order. The code is the 0.7.0 release unchanged — Settings rebuilt as three cards with an editable sample interval, backup deletion, the professional sections pass (0.6.0), the Admins label-table hotfix (0.6.1), the sponsored TAG flow, per-admin permissions and quotas — only the version number changed (APP_VERSION, /health, panel footer, backup manifests). Future releases count up from 0.0.1 again.

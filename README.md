@@ -105,20 +105,20 @@ The installer protects `.env` with mode `600` and generates the MTProxy secret i
 ### Open the panel
 
 ```text
-http://SERVER_IP:8080
+http://SERVER_IP:3000
 ```
 
-The installer prints the detected URL and generated credentials at the end. Open port `8080` only for trusted source IPs. To change it, edit `.env`:
+The installer prints the detected URL and generated credentials at the end. Open port `3000` only for trusted source IPs. To change it, edit `.env`:
 
 ```dotenv
 PANEL_BIND=0.0.0.0
-PANEL_PORT=8080
+PANEL_PORT=3000
 ```
 
 For SSH-tunnel-only access, set `PANEL_BIND=127.0.0.1`, then:
 
 ```bash
-ssh -L 8080:127.0.0.1:8080 root@SERVER_IP
+ssh -L 3000:127.0.0.1:3000 root@SERVER_IP
 ```
 
 > **FakeTLS deployment note** — the panel writes per-port telemt configs under `/var/lib/mtproxy-pro/telemt/` on the host. Make sure it is owned by the panel user: `sudo chown -R 10001:10001 /var/lib/mtproxy-pro/telemt`
@@ -145,10 +145,17 @@ One command for everything, installed globally as both `mtproxy` and `MTProxy` (
 
 ```bash
 mtproxy status                  # containers + panel version/health
+mtproxy version                 # build + panel/proxy ports
 mtproxy update                  # update panel + proxy to the latest build
-mtproxy port 9090               # change the panel port
+mtproxy port 3000               # change the panel port
 mtproxy password                # change a panel admin's password
 mtproxy ssl proxy.example.com   # Let's Encrypt HTTPS for the panel
+mtproxy ssl status              # certificate + live HTTPS check
+mtproxy ssl renew               # renew certificates now
+mtproxy host proxy.example.com  # domain used inside t.me links
+mtproxy access                  # panel URL, admin, initial credentials
+mtproxy env                     # .env with secrets masked
+mtproxy ports                   # which ports to open on the firewall
 mtproxy backups                 # list backups
 mtproxy backup                  # create a backup now
 mtproxy restore <name>          # restore a backup (safety backup first)
@@ -195,7 +202,18 @@ cd backend
 pytest -q
 ```
 
-The suite covers authentication, health/readiness behaviour, validation, secret redaction and fixed Docker action arguments. It does not replace a real integration test on a server with Docker and free ports. CI runs `pytest` plus a `bash -n` pass over `scripts/`.
+The suite covers authentication, health/readiness behaviour, validation, secret redaction and fixed Docker action arguments. It does not replace a real integration test on a server with Docker and free ports.
+
+Shortcuts for working on the code:
+
+```bash
+make venv     # create .venv and install backend/requirements.txt + ruff
+make test     # pytest
+make lint     # ruff, config lives in backend/pyproject.toml
+make check    # lint + shell syntax + tests (what CI runs)
+```
+
+CI runs three jobs: `pytest`, `ruff check` and a `bash -n` pass over `scripts/`.
 
 Scripts under `tools/dev/` are throwaway CDP helpers used while building the UI — not part of the product.
 

@@ -3,8 +3,8 @@ proxy:
   port: 443
   container_name: mtproxy-pro
 panel:
-  # 0.0.0.0 exposes the panel at http://SERVER_IP:8080.
+  # 0.0.0.0 exposes the panel at http://SERVER_IP:3000.
   # Use 127.0.0.1 when access must be SSH-tunnel-only.
   bind: 0.0.0.0
-  port: 8080
+  port: 3000
   authentication: HTTP Basic

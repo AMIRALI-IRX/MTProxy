@@ -2,18 +2,14 @@ from __future__ import annotations
 
 import json
 import os
-import re
-import shutil
-import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
+
 from . import backups, config, engines
-from .db import db, get_setting
-from .db import audit, public_host, set_setting
+from .db import audit, db, get_setting, public_host, set_setting
 from .engines import active_groups, apply_proxy_config, container_for, parse_size, telemt_name
-from .notify import send_telegram
-from .notify import _expiry_alerts, _notify
+from .notify import _expiry_alerts, _notify, send_telegram
 from .utils import utc_now
 
 
@@ -72,7 +68,7 @@ def sample_once() -> None:
                 with db() as conn:
                     conn.executemany("INSERT INTO port_samples(ts, port, net_in, net_out) VALUES(?,?,?,?)", _rows)
                     conn.execute("DELETE FROM port_samples WHERE ts < ?",
-                                 ((datetime.now(timezone.utc) - timedelta(days=7)).isoformat(),))
+                                 ((datetime.now(UTC) - timedelta(days=7)).isoformat(),))
     except Exception:
         pass
     # Expiry enforcement: an expired subscription loses its secret on the proxy.

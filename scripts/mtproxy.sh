@@ -15,7 +15,7 @@ env_set() { # env_set KEY VALUE — update or append in .env
     echo "${key}=${val}" >> .env
   fi
 }
-panel_port() { local p; p="$(env_get PANEL_PORT)"; echo "${p:-8080}"; }
+panel_port() { local p; p="$(env_get PANEL_PORT)"; echo "${p:-3000}"; }
 api() { # api METHOD PATH [data] — authenticated panel API call
   local method="$1" path="$2" data="${3:-}"
   local args=(-sS -X "$method" -u "$(env_get PANEL_USERNAME):$(env_get PANEL_PASSWORD)")
@@ -84,7 +84,15 @@ PY
 
 cmd_ssl() {
   local domain="${1:-}"
-  [[ -n "$domain" ]] || { echo "Usage: mtproxy ssl <domain>  (the domain must point to this server)" >&2; exit 2; }
+  case "$domain" in
+    status) cmd_ssl_status; return 0 ;;
+    renew)  cmd_ssl_renew;  return 0 ;;
+    "")
+      echo "Usage: mtproxy ssl <domain>   — issue a certificate for <domain>" >&2
+      echo "       mtproxy ssl status     — show the certificate and HTTPS health" >&2
+      echo "       mtproxy ssl renew      — renew certificates now" >&2
+      exit 2 ;;
+  esac
   local my_ip; my_ip="$(curl -fsS --max-time 6 https://ifconfig.me 2>/dev/null || true)"
   [[ -n "$my_ip" ]] || my_ip="$(env_get PUBLIC_HOST)"
   local dom_ip; dom_ip="$(getent hosts "$domain" 2>/dev/null | awk '{print $1}' | head -1 || true)"
@@ -126,6 +134,61 @@ EOF
     echo "Certificate installed, but https://${domain}/health did not answer yet — check: mtproxy status" >&2
     exit 1
   fi
+}
+
+cmd_ssl_status() {
+  local host; host="$(env_get PUBLIC_HOST)"
+  echo "── certificate ──"
+  if command -v certbot >/dev/null; then
+    certbot certificates 2>/dev/null | grep -E "Certificate Name|Domains|Expiry Date" | sed 's/^ */  /' || true
+  fi
+  if ! command -v certbot >/dev/null || ! certbot certificates 2>/dev/null | grep -q "Certificate Name"; then
+    echo "  no Let's Encrypt certificate yet — issue one with: mtproxy ssl <domain>"
+  fi
+  echo
+  echo "── https health ──"
+  if [[ -n "$host" ]] && curl -fsS --max-time 6 "https://${host}/health" >/dev/null 2>&1; then
+    echo "  live: https://${host}  (panel)"
+  else
+    echo "  https://${host:-<PUBLIC_HOST is empty>}/health did not answer"
+    echo "  check DNS, ports 80/443 and: systemctl status nginx"
+  fi
+}
+
+cmd_ssl_renew() {
+  command -v certbot >/dev/null || { echo "certbot is not installed — nothing to renew." >&2; exit 1; }
+  echo "Renewing certificates (only those near expiry are touched) ..."
+  certbot renew --quiet --deploy-hook 'systemctl reload nginx' || {
+    echo "ERROR: renewal failed — see: mount | grep letsencrypt; journalctl -u certbot" >&2; exit 1; }
+  systemctl reload nginx 2>/dev/null || true
+  echo "Renewal finished."
+  cmd_ssl_status
+}
+
+cmd_env() {
+  [[ -f .env ]] || { echo "No .env in $PWD — run the installer first." >&2; exit 1; }
+  echo "── .env (secrets masked) ──"
+  sed -E 's/^(PANEL_PASSWORD|MTPROXY_SECRET|MTPROXY_TAG)=(.{0,4}).*/\1=\2****/' .env
+}
+
+cmd_ports() {
+  local panel proxy
+  panel="$(panel_port)"; proxy="$(env_get MTPROXY_PORT)"; proxy="${proxy:-443}"
+  echo "Open these on the provider firewall / cloud security group:"
+  echo "  ${panel}/tcp    panel (HTTP)"
+  echo "  ${proxy}/tcp    MTProxy — the port your t.me/proxy links carry"
+  if command -v nginx >/dev/null 2>&1; then
+    echo "  80/tcp      Let's Encrypt + HTTP→HTTPS redirect (nginx)"
+    echo "  443/tcp     panel over HTTPS (nginx)"
+  fi
+  echo
+  echo "Listening right now:"
+  ss -tln 2>/dev/null | grep -E ":(${panel}|${proxy}|80|443)\b" | awk '{print "  " $4}' || echo "  (none of those are listening yet)"
+}
+
+cmd_version() {
+  local app; app="$(grep -E '^APP_VERSION' backend/app/config.py | cut -d'"' -f2)"
+  echo "MTProxy ${app:-?} · panel port $(panel_port) · proxy port $(env_get MTPROXY_PORT) · $(grep -c . .env 2>/dev/null || echo 0) .env keys"
 }
 
 cmd_backups() {
@@ -222,8 +285,15 @@ cmd_host() {
 }
 
 cmd_access() {
-  echo "Panel:  http://$(env_get PUBLIC_HOST):$(panel_port)"
+  local host port proto="http"
+  host="$(env_get PUBLIC_HOST)"; port="$(panel_port)"
+  if command -v certbot >/dev/null 2>&1 && certbot certificates 2>/dev/null | grep -q "Certificate Name"; then
+    proto="https"
+  fi
+  echo "Panel:  ${proto}://${host:-SERVER_IP}:${port}"
+  if [[ "$proto" == "https" ]]; then echo "        (HTTP still answers and redirects to HTTPS)"; fi
   echo "Admin:  $(env_get PANEL_USERNAME)"
+  echo "Proxy:  $(env_get PUBLIC_HOST):$(env_get MTPROXY_PORT)  (port inside t.me/proxy links)"
   local creds="/var/lib/mtproxy-pro/initial-credentials.txt"
   if [[ -f "$creds" ]]; then echo "--- initial credentials file ($creds):"; cat "$creds"; fi
 }
@@ -249,11 +319,16 @@ mtproxy — MTProxy management from the server terminal
 
 Panel
   update              Update the panel and proxy to the latest build
-  port <number>       Change the panel port
+  port <number>       Change the panel port (default 3000)
   password [user]     Change a panel admin's password
-  ssl <domain>        Get a Let's Encrypt SSL certificate (panel over HTTPS)
-  host <domain>       Set the public host used in connection links
+  ssl <domain>        Get a Let's Encrypt certificate and serve the panel over HTTPS
+  ssl status          Show the certificate and check HTTPS health
+  ssl renew           Renew certificates now
+  host <domain>       Set the public host (domain) used in connection links
   access              Show panel URL + admin + initial credentials file
+  env                 Show .env with secrets masked
+  ports               Which ports must be open on the firewall
+  version             Version + panel/proxy ports
   diagnostics         Run the panel health checks
   menu                Interactive control menu
 
@@ -289,6 +364,9 @@ case "$cmd" in
   port)      cmd_port "$@" ;;
   password)  cmd_password "$@" ;;
   ssl)       cmd_ssl "$@" ;;
+  env)       cmd_env ;;
+  ports)     cmd_ports ;;
+  version)   cmd_version ;;
   backups)   cmd_backups ;;
   backup)    cmd_backup ;;
   restore)   cmd_restore "$@" ;;

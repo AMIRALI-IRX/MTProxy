@@ -1,19 +1,33 @@
 from __future__ import annotations
 
+import json as _json
 import re
 import sqlite3
-from ..security import _ip
-from fastapi import APIRouter, Depends, HTTPException, Request
 from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
 from .. import config
-from ..db import audit, db
+from ..db import allocated_gb, audit, db
 from ..schemas import AdminIn, AdminUpdateIn, MePasswordIn, MeUsernameIn, TokenIn
-from ..security import (ALL_PERMS, ROLE_PERMS, _bump_session_epoch, create_api_token, get_admin,
-                        hash_password, is_disabled, list_api_tokens, perms_of, require_auth,
-                        require_perm, require_role, revoke_api_token, role_of, verify_admin)
-from ..db import allocated_gb
+from ..security import (
+    ALL_PERMS,
+    ROLE_PERMS,
+    _bump_session_epoch,
+    _ip,
+    create_api_token,
+    get_admin,
+    hash_password,
+    is_disabled,
+    list_api_tokens,
+    perms_of,
+    require_auth,
+    require_perm,
+    revoke_api_token,
+    role_of,
+    verify_admin,
+)
 from ..utils import utc_now
-import json as _json
 
 router = APIRouter()
 
@@ -121,15 +135,20 @@ def update_admin(target: str, body: AdminUpdateIn, request: Request,
     sets: list[str] = []
     args: list[Any] = []
     if body.role is not None:
-        sets.append("role=?"); args.append(new_role)
+        sets.append("role=?")
+        args.append(new_role)
     if body.quota_gb is not None:
-        sets.append("quota_gb=?"); args.append(float(body.quota_gb))
+        sets.append("quota_gb=?")
+        args.append(float(body.quota_gb))
     if body.disabled is not None:
-        sets.append("disabled=?"); args.append(1 if body.disabled else 0)
+        sets.append("disabled=?")
+        args.append(1 if body.disabled else 0)
     if body.permissions is not None:
-        sets.append("permissions=?"); args.append(_json.dumps(perms))
+        sets.append("permissions=?")
+        args.append(_json.dumps(perms))
     if body.password:
-        sets.append("pw_hash=?"); args.append(hash_password(body.password))
+        sets.append("pw_hash=?")
+        args.append(hash_password(body.password))
     if sets:
         with db() as conn:
             conn.execute(f"UPDATE admins SET {', '.join(sets)} WHERE username=?", (*args, target))

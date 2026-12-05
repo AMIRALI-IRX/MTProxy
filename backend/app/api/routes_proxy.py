@@ -2,17 +2,17 @@ from __future__ import annotations
 
 import json
 import time
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import StreamingResponse
-from fastapi import HTTPException
-from ..security import require_perm, require_role
-from ..utils import redact, utc_now
 from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
+
 from .. import config, engines
 from ..db import audit
-from ..monitoring import _sysinfo, _traffic_view, build_proxy_links, host_metrics
+from ..monitoring import _traffic_view, build_proxy_links, host_metrics
 from ..schemas import ActionResult
-from ..security import require_auth
+from ..security import require_auth, require_perm
+from ..utils import redact, utc_now
 
 router = APIRouter()
 
@@ -133,4 +133,3 @@ def proxy_action(action: str, request: Request, username: str = Depends(require_
 # v3.1 API: admins/RBAC, subscriptions, sponsored TAG, traffic, ports,
 # settings, notifications, backups, audit, QR.
 # ---------------------------------------------------------------------------
-from fastapi.responses import PlainTextResponse, FileResponse, Response

@@ -1,20 +1,19 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
+import re
 import secrets as _secrets
+import shutil
 import socket
 import ssl
-import re
-import shutil
 import subprocess
 import time
 from typing import Any
+
 from . import config
 from .db import db, get_setting, public_host
-from .utils import utc_now
-from .utils import redact
+from .utils import redact, utc_now
 
 
 def run_docker(args: list[str], timeout: int = 12) -> dict[str, Any]:
@@ -209,7 +208,7 @@ def apply_proxy_config(reason: str = "") -> dict[str, Any]:
         oks.append(bool(result.get("ok")))
         if not result.get("ok"):
             failed_ports.append(port)
-            details.append(f"port {port}: " + redact((result.get("stderr") or result.get("error") or "run failed"))[:160])
+            details.append(f"port {port}: " + redact(result.get("stderr") or result.get("error") or "run failed")[:160])
     ps = run_docker(["ps", "-a", "--format", "{{.Names}}"], 10)
     pat = re.compile(re.escape(config.CONTAINER) + r"(-p\d+|-telemt-p\d+)?$")
     for name in (ps.get("stdout") or "").splitlines():

@@ -5,12 +5,12 @@
 - Ubuntu 22.04 / 24.04 LTS (x86_64), root access
 - ~1 GB RAM and 5 GB free disk (the panel is a single lightweight container)
 - Docker Engine + Docker Compose v2 (the installer sets them up if missing)
-- Ports: the panel port (default `8080`) and the proxy port (default `8443`) must be open in the provider firewall
+- Ports: the panel port (default `3000`) and the proxy port (default `443`) must be open in the provider firewall
 
 ## Install
 
 ```bash
-unzip MTProxy-v3.18.0.zip
+unzip MTProxy-v0.0.1.zip
 cd mtproxy
 sudo bash scripts/install.sh
 ```
@@ -26,8 +26,8 @@ The installer is interactive and idempotent: re-running it never destroys existi
 
 ## After installation
 
-- Panel: `http://<server-ip>:<panel-port>` — sign in with the admin you created
-- Terminal management: `mtproxy` (see the command list in `README.md`)
+- Panel: `http://<server-ip>:3000` — sign in with the admin you created
+- Terminal management: `mtproxy version | status | ports | access | env | menu`
 - Create your first subscription in the panel (Subscriptions → New proxy); the proxy container starts automatically with its secret
 
 ## HTTPS for the panel
@@ -35,10 +35,12 @@ The installer is interactive and idempotent: re-running it never destroys existi
 Point a domain's DNS A record at the server, then:
 
 ```bash
-mtproxy ssl proxy.example.com
+mtproxy ssl proxy.example.com     # issue the certificate
+mtproxy ssl status                # certificate + live HTTPS check
+mtproxy ssl renew                 # renew now
 ```
 
-This installs nginx + a Let's Encrypt certificate and serves the panel over HTTPS. Ports 80/443 must be reachable (provider firewall).
+This installs nginx + a Let's Encrypt certificate, adds an HTTP→HTTPS redirect and serves the panel over HTTPS. Ports 80/443 must be reachable (provider firewall).
 
 ## Files and locations
 
@@ -46,7 +48,7 @@ This installs nginx + a Let's Encrypt certificate and serves the panel over HTTP
 |---|---|
 | `.env` | Configuration and bootstrap credentials (0600) |
 | `deployment/docker-compose.yml` | Panel service definition |
-| `backend/` | Panel application (FastAPI, single module) |
+| `backend/` | FastAPI panel — routes, engines, monitoring, UI assets |
 | `scripts/` | Installer, updater, CLI (`mtproxy.sh`) |
 | Docker volume `panel-data` | Panel database (admins, subscriptions, settings, audit) |
 | `/var/lib/mtproxy-pro/` | Initial credentials file, telemt (FakeTLS) per-port data |

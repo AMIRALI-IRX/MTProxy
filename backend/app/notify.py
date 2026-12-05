@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 import json
-import time
-from urllib.parse import parse_qs
-from .utils import redact
-import urllib.error
-import urllib.request
-from datetime import datetime, timezone
-from typing import Any
 import secrets as _secrets
+import time
+import urllib.error
+from datetime import UTC, datetime
+from typing import Any
+
 from . import config, engines
 from .db import audit, db, get_setting, secret_store_get, set_setting
-from .utils import utc_now
+from .utils import redact, utc_now
 
 
 def _tg_api(method: str, payload: dict[str, Any] | None = None, timeout: int = 10) -> dict[str, Any]:
@@ -20,8 +18,6 @@ def _tg_api(method: str, payload: dict[str, Any] | None = None, timeout: int = 1
     token = secret_store_get("telegram_bot_token")
     if not token:
         return {"ok": False, "detail": "Bot token is not configured."}
-    import urllib.request
-    import urllib.error
     data = json.dumps(payload).encode() if payload is not None else None
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}",
                                  data=data, headers={"Content-Type": "application/json"})
@@ -72,7 +68,7 @@ def _expiry_alerts() -> None:
     if time.time() - _last < 6 * 3600:
         return
     set_setting("last_expiry_scan", str(time.time()))
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with db() as conn:
         rows = conn.execute(
             "SELECT id, name, expires_at FROM subscriptions "
@@ -99,7 +95,7 @@ def _expiry_alerts() -> None:
 
 
 def _bot_status_text() -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with db() as conn:
         total = conn.execute("SELECT COUNT(*) AS c FROM subscriptions").fetchone()["c"]
         active = conn.execute(
@@ -321,7 +317,7 @@ def _sub_row(sub_id: int):
 
 def _port_traffic_24h(port: int) -> tuple[int, int]:
     from datetime import timedelta
-    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    since = (datetime.now(UTC) - timedelta(hours=24)).isoformat()
     ti = to = 0.0
     last: tuple[float, float] | None = None
     with db() as conn:
@@ -394,7 +390,7 @@ def _bot_op(sub_id: int, op: str) -> bool:
         elif op == "renew":
             from datetime import timedelta
             base = row["expires_at"] if (row["expires_at"] and row["expires_at"] > utc_now()) else utc_now()
-            base_dt = datetime.fromisoformat(base.replace("Z", "+00:00")) if "T" in base else datetime.now(timezone.utc)
+            base_dt = datetime.fromisoformat(base.replace("Z", "+00:00")) if "T" in base else datetime.now(UTC)
             conn.execute("UPDATE subscriptions SET status='active', expires_at=? WHERE id=?",
                          ((base_dt + timedelta(days=30)).isoformat(), sub_id))
         elif op == "delete":
@@ -413,7 +409,7 @@ def _bot_create(name: str, days: int):
     expires = ""
     if days:
         from datetime import timedelta
-        expires = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
+        expires = (datetime.now(UTC) + timedelta(days=days)).isoformat()
     with db() as conn:
         cur = conn.execute(
             "INSERT INTO subscriptions(name, secret, created_at, expires_at, note, port_name, volume_gb, user_count, ip_limit, coefficient, group_id, status, port, engine, tls_domain) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
