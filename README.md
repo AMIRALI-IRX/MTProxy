@@ -57,14 +57,21 @@ Create a proxy, hand out a Telegram link, and run the whole thing from one clean
 
 ## 🧱 Architecture
 
-```mermaid
-flowchart LR
-    C["Telegram client"] -->|"t.me/proxy link"| P["MTProxy / telemt<br/>container"]
-    A["Admin browser"] -->|"HTTPS · session cookie"| W["FastAPI panel"]
-    W -->|"Docker API"| P
-    W --> DB[("SQLite<br/>panel-data volume")]
-    W -->|"Bot API"| T["Telegram bot"]
-    W -.->|"docker stats · logs"| P
+```text
+┌───────────────────────┐          ┌───────────────────────┐
+│  Telegram client      │          │  Admin browser        │
+└───────────────────────┘          └───────────────────────┘
+            │ t.me/proxy link                  │
+            ▼                                  ▼
+┌──────────────────────────────────────────────────────────┐
+│  FastAPI panel  ·  RBAC  ·  audit log  ·  backups        │
+└──────────────────────────────────────────────────────────┘
+            │                                  │
+            ▼                                  ▼
+┌───────────────────────┐          ┌───────────────────────┐
+│  MTProxy / telemt     │          │  Telegram bot API     │
+│  one per port         │          │  alerts · expiry      │
+└───────────────────────┘          └───────────────────────┘
 ```
 
 - The panel talks to Docker and recreates the proxy container on **every** change, so the running proxy always matches the panel's state.
