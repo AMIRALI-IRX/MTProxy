@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest a capability the panel should have
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you unable to do today, and what does it cost you?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: How should it work from the panel, the CLI or the API?
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints
+      description: This project refuses to display numbers the official MTProxy cannot produce.
+      options:
+        - label: This request is achievable with the official MTProxy / telemt APIs (no per-user traffic accounting is invented)
+          required: true
+        - label: I checked that a similar request is not already open
+          required: true

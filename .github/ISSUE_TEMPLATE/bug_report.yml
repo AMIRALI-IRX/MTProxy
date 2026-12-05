@@ -1,0 +1,65 @@
+name: Bug report
+description: Report a reproducible problem with the panel, the installer or the CLI
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this.
+
+        **Do not paste real secrets, `.env` contents, panel passwords or live proxy links.**
+        Redact them before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Output of `mtproxy status`, or the version in the panel footer."
+      placeholder: "0.0.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Installer / upgrade
+        - Web panel (interface)
+        - CLI
+        - Proxy engine — official MTProxy
+        - Proxy engine — FakeTLS (telemt)
+        - Subscriptions / links
+        - Backups
+        - Notifications
+        - API
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, in order, and what came back.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: "`mtproxy logs panel` output, secrets redacted."
+      render: shell
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Docker version, and whether the panel sits behind a domain or a reverse proxy.
+      placeholder: "Ubuntu 24.04 · Docker 27 · direct IP"
+    validations:
+      required: false

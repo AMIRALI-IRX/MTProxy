@@ -1,0 +1,25 @@
+# Normalise every text file to LF, in the repo and in the working tree.
+* text=auto eol=lf
+
+# Shipped shell scripts must keep LF — CRLF breaks them on Linux.
+*.sh    text eol=lf
+*.py    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+*.html  text eol=lf
+*.css   text eol=lf
+*.js    text eol=lf
+*.toml  text eol=lf
+*.ini   text eol=lf
+
+# Binaries
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.webp  binary
+*.zip   binary
+*.db    binary
+*.sqlite binary
