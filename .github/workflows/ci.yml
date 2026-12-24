@@ -2,55 +2,76 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  tests:
-    name: pytest
+  backend:
+    name: Backend (Go)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: panel/backend
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-go@v5
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: backend/requirements.txt
+          go-version: "1.23"
+          cache-dependency-path: panel/backend/go.sum
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        # Unit tests need no PostgreSQL/Redis/Docker (see docs/en/TESTING.md).
+        run: go test ./...
 
+  agent:
+    name: Node agent (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: node/agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+
+  frontend:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: panel/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: panel/frontend/package-lock.json
       - name: Install dependencies
-        run: pip install -r backend/requirements.txt
-
-      - name: Run tests
-        env:
-          PANEL_DB: /tmp/panel-ci.db
-        run: python -m pytest backend/tests -q
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
 
   scripts:
-    name: shell syntax
+    name: Shell scripts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: bash -n over scripts/
-        run: |
-          set -euo pipefail
-          for f in scripts/*.sh; do
-            echo "checking $f"
-            bash -n "$f"
-          done
-
-  lint:
-    name: ruff
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/ruff-action@v3
-        with:
-          args: check --config backend/pyproject.toml
+      - name: Syntax check
+        run: bash -n scripts/*.sh
+      - name: Migration script compiles
+        run: python3 -m py_compile scripts/migrate_from_python.py
