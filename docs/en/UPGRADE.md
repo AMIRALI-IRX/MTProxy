@@ -5,7 +5,7 @@ Persian version: [../fa/UPGRADE.md](../fa/UPGRADE.md)
 ## Standard procedure
 
 ```bash
-cd mtproxy-go
+cd MTProxy
 bash scripts/update.sh
 ```
 

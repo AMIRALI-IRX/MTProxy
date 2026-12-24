@@ -17,7 +17,7 @@ root runs everything.
 ## Quick install (recommended)
 
 ```bash
-git clone <repo> mtproxy-go && cd mtproxy-go
+git clone <repo> MTProxy && cd MTProxy
 bash scripts/install.sh
 ```
 

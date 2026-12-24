@@ -30,7 +30,7 @@ Go + React (PostgreSQL + Redis، Docker Compose). جایگزین پنل پایت
 روی سرور تمیز Ubuntu/Debian:
 
 ```bash
-git clone <repo> mtproxy-go && cd mtproxy-go
+git clone <repo> MTProxy && cd MTProxy
 bash scripts/install.sh
 ```
 
@@ -198,7 +198,7 @@ Docs: [install](docs/en/INSTALL.md) · [migration](docs/en/MIGRATION.md) ·
 ## ساختار پروژه
 
 ```
-mtproxy-go/
+MTProxy/
 ├── panel/          # پنل مرکزی (Control Plane)
 │   ├── backend/    # بک‌اند Go (Gin): API، احراز هویت، نودها، بکاپ
 │   │   ├── cmd/server/

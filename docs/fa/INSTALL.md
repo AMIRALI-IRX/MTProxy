@@ -13,7 +13,7 @@
 ## نصب سریع (پیشنهادی)
 
 ```bash
-git clone <repo> mtproxy-go && cd mtproxy-go
+git clone <repo> MTProxy && cd MTProxy
 bash scripts/install.sh
 ```
 

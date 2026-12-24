@@ -3,7 +3,7 @@
 ## روش استاندارد
 
 ```bash
-cd mtproxy-go
+cd MTProxy
 bash scripts/update.sh
 ```
 
