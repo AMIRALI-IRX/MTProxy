@@ -54,6 +54,10 @@ jobs:
           # new source in its place. History (and the old version) stays.
           find . -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
           cp -a "$SRC"/. ./
+          # GITHUB_TOKEN cannot touch workflow files; restore them from
+          # HEAD so this commit leaves .github/workflows/ untouched.
+          # They are finalized separately right after this replacement.
+          git checkout HEAD -- .github/workflows/ci.yml .github/workflows/replace-source.yml
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
