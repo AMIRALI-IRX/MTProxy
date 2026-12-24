@@ -1,18 +1,20 @@
-# The image only needs backend/requirements.txt and backend/app/.
-.git
-.github
-.gitignore
-.gitattributes
-.editorconfig
-docs
-tools
-backups
-.venv
-**/__pycache__
-**/*.pyc
-.pytest_cache
-.ruff_cache
-*.md
+# Build context hygiene: never send secrets, local data or build output
+# into Docker images.
 .env
+.env.*
+!.env.example
+*.key
+*.pem
+backups/
+backups-host/
 *.db
-Makefile
+*.sqlite*
+migration*.sql
+migration*.json
+.git
+panel/frontend/node_modules
+panel/frontend/dist
+panel/backend/bin
+node/agent/bin
+coverage
+*.out

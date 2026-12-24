@@ -1,232 +1,233 @@
-<div align="center">
+# پنل MTProxy — مدیریت پروکسی رسمی تلگرام
 
-<img src="docs/screenshots/panel.png" alt="MTProxy — high-performance Telegram proxy">
+![MTProxy panel](docs/banner.png)
 
-<h1 align="center">MTProxy</h1>
+[![Version](https://img.shields.io/badge/version-0.0.1-2563FF)](#) [![GitHub](https://img.shields.io/badge/GitHub-AMIRALI--IRX-2563FF?logo=github&logoColor=white)](https://github.com/AMIRALI-IRX)
 
-**A hardened, bilingual (فارسی / English) control panel for Telegram's official MTProxy.**
-Create a proxy, hand out a Telegram link, and run the whole thing from one clean console.
+پنل مدیریت حرفه‌ای برای **MTProxy رسمی تلگرام**، بازنویسی‌شده با
+Go + React (PostgreSQL + Redis، Docker Compose). جایگزین پنل پایتون است و
+داده‌های قبلی با `scripts/migrate_from_python.py` منتقل می‌شوند
+([راهنمای مهاجرت](docs/fa/MIGRATION.md)) — secretها و لینک‌های فعلی سر
+جایشان می‌مانند.
 
-[![CI](https://github.com/AMIRALI-IRX/MTProxy/actions/workflows/ci.yml/badge.svg)](https://github.com/AMIRALI-IRX/MTProxy/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/AMIRALI-IRX/MTProxy?style=flat-square&color=3fb950)](https://github.com/AMIRALI-IRX/MTProxy/releases)
-[![License](https://img.shields.io/badge/license-MIT-3fb950?style=flat-square)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.12-3776ab?style=flat-square)](#)
-[![Docker](https://img.shields.io/badge/docker-required-2496ed?style=flat-square)](#)
-[![Bilingual](https://img.shields.io/badge/FA%20%7C%20EN-bilingual-8957e5?style=flat-square)](#)
+- فقط موتور **رسمی** MTProxy و لینک امن `dd` — بدون FakeTLS
+- **پروکسی اسپانسری و TAG** (@MTProxyBot) با راهنمای مرحله‌ای ثبت
+- هر لینک در **هر دو نسخه IP و دامنه**، با دکمه کپی جدا برای هر کدام
+- رابط فارسی راست‌چین (پیش‌فرض) / انگلیسی، تم تیره و روشن، ریسپانسیو
+- **چندنودی**: پنل مرکزی فقط مدیریت است و ترافیک روی نودهای پروکسی
+  با ایجنت Go رد می‌شود؛ افزودن نود با **نصب خودکار SSH** یا دستور دستی
+- سرور اصلی به انتخاب شما نود پروکسی هم هست یا فقط مدیریت
+  (تنظیمات ← «استفاده از سرور اصلی به‌عنوان نود پروکسی»)
+- طراحی **OBSIDIAN BLUE — Quantum Control UI**، تیره پیش‌فرض و روشن هماهنگ
+- بدون ربات اطلاع‌رسانی تلگرام (با تصمیم مالک کامل حذف شده)
+- **جستجوی سراسری** با Ctrl+K برای رفتن سریع به هر صفحه پنل
+- لینک پروفایل گیت‌هاب مالک در فوتر پنل و صفحه ورود
+  ([github.com/AMIRALI-IRX](https://github.com/AMIRALI-IRX))، قابل ویرایش
+  در تنظیمات ← درباره
 
-[Quick start](#-quick-start) · [Features](#-features) · [Architecture](#-architecture) · [CLI](#-cli) · [Docs](#-documentation) · [Security](#-security)
+## نصب سریع
 
-</div>
-
----
-
-**Completely free and open source (MIT).** No payments, no premium plans, no feature locks, no ads, no telemetry — every management and monitoring feature is available to everyone. You only pay for your own server, domain and hosting, as with any self-hosted software.
-
-## ✨ Features
-
-<table>
-<tr><td width="50%" valign="top">
-
-**Proxy & subscriptions**
-
-- **Live monitoring** — container CPU, memory and proxy traffic with real gauges, refreshed every 10 seconds.
-- **Sale plans** — customer, volume, validity, user count, IP count and coefficient recorded per subscription.
-- **Real revocation** — suspend, expiry and delete recreate the container without that secret. Nothing is panel-only.
-- **Two engines** — Telegram's official MTProxy (secure `dd` links) or **FakeTLS** via telemt (`ee` links behind a masquerade domain), chosen per sale.
-- **Per-proxy traffic** — each published port is sampled separately, with its own rate chart and 24-hour totals.
-- **Sponsored proxy** — guided `@MTProxyBot` TAG registration.
-
-</td><td width="50%" valign="top">
-
-**Operations & security**
-
-- **RBAC** — Super Admin, Administrator, Operator, Read-only, enforced by the API; Argon2id password hashing.
-- **Session control** — persisted login lockout (5 attempts / 15 min), per-admin session revocation, `Secure` cookie over HTTPS.
-- **API tokens** — minted per admin, shown once, stored only as a hash, revocable, bound to the owner's role.
-- **Backups** — zip + SHA-256, optional encryption at rest, restore with an automatic safety backup.
-- **Telegram notifications** — event alerts, expiry warnings (3 d / 1 d / expired), container-down alert, live bot check.
-- **Audit log & health center** — every action recorded; on-demand checks for database, Docker, ports, disk and backups.
-
-</td></tr>
-</table>
-
-- **Interface** — Persian (RTL) and English (LTR), dark and light themes, embedded Vazirmatn typography, zero external assets.
-- **Live log streaming** — the service-log tab streams the proxy container's logs in real time (server-sent events), with search.
-- **Scheduled backups** — automatic database backups with retention that never deletes manually created ones.
-
-> **Honest limits.** The official MTProxy engine meters traffic per instance, not per user, and cannot attribute connections to individual secrets — so this panel never fabricates per-user traffic counters, and the IP count is the plan's recorded allowance rather than a protocol-level cap. Expiry, suspension and user revocation *are* fully enforced, because those are controlled by which secrets the container runs with. The official image accepts **up to 16 secrets in total**.
-
-## 🧱 Architecture
-
-```text
-┌───────────────────────┐          ┌───────────────────────┐
-│  Telegram client      │          │  Admin browser        │
-└───────────────────────┘          └───────────────────────┘
-            │ t.me/proxy link                  │
-            ▼                                  ▼
-┌──────────────────────────────────────────────────────────┐
-│  FastAPI panel  ·  RBAC  ·  audit log  ·  backups        │
-└──────────────────────────────────────────────────────────┘
-            │                                  │
-            ▼                                  ▼
-┌───────────────────────┐          ┌───────────────────────┐
-│  MTProxy / telemt     │          │  Telegram bot API     │
-│  one per port         │          │  alerts · expiry      │
-└───────────────────────┘          └───────────────────────┘
-```
-
-- The panel talks to Docker and recreates the proxy container on **every** change, so the running proxy always matches the panel's state.
-- Storage is SQLite in the `panel-data` Docker volume; the same data model maps to PostgreSQL if you outgrow it.
-- Nothing phones home. The only outbound calls are Docker, the Telegram Bot API (when configured) and the public-IP check during install.
-
-## 🚀 Quick start
-
-Ubuntu/Debian, as root. The installer downloads the project, installs Docker when needed, generates credentials on first run, starts both containers, and verifies the panel health endpoints **and** the proxy port before reporting success:
+روی سرور تمیز Ubuntu/Debian:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AMIRALI-IRX/MTProxy/main/scripts/install.sh | sudo bash
+git clone <repo> mtproxy-go && cd mtproxy-go
+bash scripts/install.sh
 ```
 
-The project lands in `/opt/mtproxy` (override with `MTPROXY_HOME`). Re-running the same command upgrades in place — `.env`, credentials and data are preserved.
+نصب‌کننده Docker را اگر نباشد نصب می‌کند، `.env` را با رمزهای تصادفی تازه
+می‌سازد (دسترسی 600)، استک را بالا می‌آورد، سلامت را چک می‌کند و آدرس پنل
++ نام کاربری و رمز را **فقط یک بار** چاپ می‌کند. بعد وارد پنل شوید، رمز را
+عوض کنید، دامنه/IP را در تنظیمات چک کنید و اولین پروکسی را بسازید —
+کانتینر رسمی خودکار ساخته می‌شود.
 
-<details>
-<summary><strong>Manual install from a release archive</strong></summary>
+نصب دستی، HTTPS و عملیات روزمره: [docs/fa/INSTALL.md](docs/fa/INSTALL.md)
+· [docs/en/INSTALL.md](docs/en/INSTALL.md)
 
-```bash
-unzip MTProxy-v0.0.1.zip
-cd mtproxy
-sudo bash scripts/install.sh
+## قابلیت‌ها
+
+- **مدیریت چندنودی**: داشبورد نودها از heartbeat واقعی ایجنت‌ها،
+  ویزارد افزودن نود با نصب خودکار SSH (رمز ذخیره نمی‌شود، اثر انگشت
+  host key تأیید می‌شود) یا دستور دستی، ظرفیت و حالت تعمیرات، تاریخچه
+  استقرار نسخه‌دار، ابطال اعتبارنامه. ساخت پروکسی انتخاب صریح نود
+  می‌خواهد و جابه‌جایی امن بین نودها دارد. جزئیات:
+  [docs/fa/NODES.md](docs/fa/NODES.md)
+
+- **پروکسی‌ها/اشتراک‌ها با پلن فروش**: عنوان پروکسی (اختیاری؛ خالی بماند خودکار ساخته می‌شود)، اعتبار (روز یا نامحدود)،
+  حجم، تعداد کاربر (= همان تعداد secret واقعی و لینک، در یک گروه)، تعداد
+  IP، ضریب، پورت سفارشی (443 یا 1024 تا 65535)، فعال/معلق. ویرایش کل گروه
+  با هم، تعلیق/فعال‌سازی/تمدید/حذف، عملیات گروهی، تست اتصال واقعی MTProto
+  برای هر اشتراک.
+- **قطع دسترسی واقعی**: هر تغییر، کانتینر رسمی را با دقیقاً مجموعه
+  secretهای فعال بازسازی می‌کند (یکی برای هر پورت)؛ صفر پروکسی فعال یعنی
+  هیچ کانتینری نیست. انقضا هم خودکار اعمال می‌شود.
+- **لینک‌ها**: برای هر secret لینک امن `dd` و کلاسیک در هر دو نسخه IP و
+  دامنه، هر کدام با دکمه کپی خودش — در پنل و در CLI ترمینال.
+- **اسپانسری**: مراحل ثبت TAG در @MTProxyBot به فارسی/انگلیسی، ذخیره TAG
+  (اعتبارسنجی ۳۲ هگز) و بازسازی کانتینر با همان TAG.
+- **مانیتورینگ و ترافیک**: CPU/RAM/دیسک/آپتایم هاست و کانتینر به‌صورت زنده
+  (WebSocket)، نرخ دانلود/آپلود، نمودار تاریخچه، ترافیک هر پورت و هر
+  پروکسی، بازه‌های ۱/۶/۲۴ ساعت، خروجی CSV، فهرست «نیازمند توجه»
+  (نزدیک انقضا/منقضی/معلق)، کنترل سرویس (شروع/ری‌استارت/توقف)، صفحه
+  پورت‌های منتشرشده و چک تداخل، مرکز سلامت، لاگ زنده سرویس و لاگ حسابرسی
+  قابل جستجو.
+- **ادمین‌ها و دسترسی**: ۴ نقش (سوپرادمین/ادمین/اپراتور/فقط‌خواندنی)، ۹
+  دسترسی با سوییچ جداگانه برای هر ادمین و سقف دسترسی، سهمیه حجم برای هر
+  ادمین، غیرفعال‌کردن حساب (سشن‌های زنده می‌میرند)، ریست رمز، «خروج از
+  همه‌جا»، توکن API شخصی (یک بار نمایش، هش‌شده ذخیره، Bearer).
+- **امنیت ورود**: رمز Argon2id، قفل بعد از ۵ تلاش ناموفق در ۱۵ دقیقه
+  به‌ازای کاربر+IP، سشن Redis با کوکی HttpOnly و CSRF.
+- **بکاپ**: یک‌کلیکه با SHA-256، رمزنگاری اختیاری AES-256-GCM، بکاپ خودکار
+  زمان‌بندی‌شده با نگه‌داری (بکاپ دستی/ایمنی هرگز خودکار پاک نمی‌شود)،
+  بازیابی با بکاپ ایمنی قبلش. بکاپ کامل هاست هم جدا هست
+  ([راهنما](docs/fa/BACKUP_RESTORE.md)).
+- **CLI ترمینال و منوی تعاملی**: `mtproxy menu` و دستورهای
+  `subs/create-sub/del-sub/links/tag/host/access/diagnostics/port/password/ssl/panel-backup/restore`
+  به‌علاوه `status/logs/backup/update/restart` — مدیریت کامل از ترمینال
+  سرور، بدون باز کردن پنل.
+
+## معماری
+
+```
+مشتری ──► نود پروکسی (ایجنت Go + کانتینر رسمی MTProxy)   ← Data Plane
+                │  heartbeat / دستورها (خروجی از نود، امضاشده)
+مرورگر ──► فرانت‌اند (nginx) ──► بک‌اند مرکزی (Go)        ← Control Plane
+                                      │        │
+                            postgres:16    redis:7
 ```
 
-The installer protects `.env` with mode `600` and generates the MTProxy secret in the official Docker format: exactly 16 bytes as 32 lowercase hex characters. If it finds an invalid legacy secret, it backs up `.env`, generates a valid one, and tells you to regenerate existing links.
+- `panel/backend/` — پنل مرکزی Go: API، سشن، RBAC، مایگریشن، مدیریت نودها و
+  استقرارها. به Docker دسترسی ندارد و ترافیک پروکسی را رله نمی‌کند.
+- `node/agent/` — ایجنت سبک Go روی هر نود (برنامه‌ای جدا که روی سرور نود نصب می‌شود، جزئی از پنل مرکزی نیست) (فقط stdlib): ثبت با توکن
+  یک‌بارمصرف و کلید Ed25519، heartbeat و متریک واقعی، اعمال کانفیگ روی
+  کانتینر رسمی، گزارش نتیجه استقرار. در نصب تک‌سروره سرویس `agent`
+  در compose همان «نود محلی» است.
+- `panel/frontend/` — SPA با React و طراحی OBSIDIAN BLUE (فارسی RTL/انگلیسی،
+  تیره/روشن، وزیرمتن داخلی).
+- `scripts/` نصب پنل/ایجنت و CLI، `deploy/` یونیت systemd،
+  `docs/` مستندات فارسی (`fa/`) و انگلیسی (`en/`) و اسکرین‌شات‌ها.
+  مایگریشن‌های SQL داخل خود بک‌اندند: `panel/backend/internal/repositories/migrations/`.
+- `docker-compose.yml` در ریشه: postgres، redis، backend، frontend و
+  agent محلی؛ فقط پورت پنل منتشر می‌شود. دسترسی به سوکت Docker فقط
+  دست ایجنت است (ذاتیِ مدیریت کانتینر و معادل root روی همان نود).
 
-</details>
+جزئیات: [docs/fa/NODES.md](docs/fa/NODES.md) ·
+[docs/fa/ARCHITECTURE.md](docs/fa/ARCHITECTURE.md) ·
+[docs/en/ARCHITECTURE.md](docs/en/ARCHITECTURE.md)
 
-### Open the panel
+## محدودیت‌های صادقانه
 
-```text
-http://SERVER_IP:3000
-```
+- **ترافیک به‌ازای نمونه/پورت سنجیده می‌شود، نه هر کاربر.** موتور رسمی
+  شمارنده به‌ازای secret ندارد؛ حجم/IP/ضریب شرایط ثبت‌شده پلن‌اند و پنل
+  عدد ساختگی نشان نمی‌دهد.
+- **Docker روی هر نود لازم است** و ایجنت برای سوکت به GID گروه `docker`
+  همان سرور نیاز دارد (`DOCKER_GID`). مرکزی برای ایجنت‌های ریموت باید
+  با HTTPS در دسترس باشد.
+- حداکثر **۱۶ secret فعال در هر پورت** (محدودیت ایمیج رسمی).
+- ربات اطلاع‌رسانی تلگرام و FakeTLS/telemt وجود ندارند (تصمیم مالک)؛
+  اشتراک‌های قدیمی FakeTLS هنگام مهاجرت با همان پورت و secret به رسمی
+  تبدیل می‌شوند.
+- پنل خودش HTTP است؛ برای HTTPS تولیدی `mtproxy ssl <domain>` (nginx +
+  Let's Encrypt؛ وقتی پروکسی مالک 443 است پنل روی 8443 می‌نشیند) یا
+  ریورس‌پروکسی TLS خودتان + `COOKIE_SECURE=true`.
 
-The installer prints the detected URL and generated credentials at the end. Open port `3000` only for trusted source IPs. To change it, edit `.env`:
+## پیکربندی
 
-```dotenv
-PANEL_BIND=0.0.0.0
-PANEL_PORT=3000
-```
+همه‌چیز environment است (`.env` با دسترسی 600 که نصب‌کننده می‌سازد؛ قالب:
+`.env.example`): `PANEL_USERNAME`، `PANEL_PASSWORD`، `PANEL_PORT`،
+`PANEL_BIND`، `PUBLIC_HOST`، `SERVER_IP`، `MTPROXY_PORT`،
+`MTPROXY_CONTAINER`، `MTPROXY_TAG`، `PANEL_ENC_KEY`، `POSTGRES_*`،
+`DOCKER_GID`، `COOKIE_SECURE`، `SESSION_TTL_HOURS`، `TZ` و… فایل YAML
+وجود ندارد؛ نگاشت کلیدهای قدیمی در [docs/en/CONFIGURATION.md](docs/en/CONFIGURATION.md).
+تنظیمات قابل ویرایش (دامنه، IP، TAG، بازه نمونه‌برداری، بکاپ خودکار) در
+دیتابیس‌اند و از صفحه تنظیمات یا CLI عوض می‌شوند.
 
-For SSH-tunnel-only access, set `PANEL_BIND=127.0.0.1`, then:
+## مستندات
 
-```bash
-ssh -L 3000:127.0.0.1:3000 root@SERVER_IP
-```
-
-> **FakeTLS deployment note** — the panel writes per-port telemt configs under `/var/lib/mtproxy-pro/telemt/` on the host. Make sure it is owned by the panel user: `sudo chown -R 10001:10001 /var/lib/mtproxy-pro/telemt`
-
-## 🔗 Links, users and the public host
-
-Every link is built from `PUBLIC_HOST` in `.env` — the server's **public** IP or a domain pointing to it. The installer auto-detects it and warns when the result is a private/LAN address (links then only work on the local network or a VPN). Fix a wrong host any time from Settings, with `mtproxy host`, or by editing `.env`.
-
-| Link | Secret prefix | Notes |
+| راهنما | فارسی | English |
 |---|---|---|
-| **Secure** (recommended) | `dd` | Randomised padding on the client — harder to fingerprint. The server secret itself is unchanged. |
-| **Classic** | — | Plain 32-hex secret, kept for compatibility. |
-| **FakeTLS** | `ee` | Only on the **telemt** engine: `ee<secret><hex(domain)>`, built from the chosen TLS domain. The official image does not implement FakeTLS masquerading. |
+| نصب | [INSTALL.fa](docs/fa/INSTALL.md) | [INSTALL](docs/en/INSTALL.md) |
+| چندنودی و افزودن نود | [NODES.fa](docs/fa/NODES.md) | — |
+| مهاجرت از پایتون | [MIGRATION.fa](docs/fa/MIGRATION.md) | [MIGRATION](docs/en/MIGRATION.md) |
+| به‌روزرسانی | [UPGRADE.fa](docs/fa/UPGRADE.md) | [UPGRADE](docs/en/UPGRADE.md) |
+| بکاپ و بازیابی | [BACKUP_RESTORE.fa](docs/fa/BACKUP_RESTORE.md) | [BACKUP_RESTORE](docs/en/BACKUP_RESTORE.md) |
+| عیب‌یابی | [TROUBLESHOOTING.fa](docs/fa/TROUBLESHOOTING.md) | [TROUBLESHOOTING](docs/en/TROUBLESHOOTING.md) |
+| معماری | [ARCHITECTURE.fa](docs/fa/ARCHITECTURE.md) | [ARCHITECTURE](docs/en/ARCHITECTURE.md) |
+| API | [API.fa](docs/fa/API.md) | [API](docs/en/API.md) · [قرارداد](docs/en/API_CONTRACT.md) |
+| امنیت | [SECURITY_AUDIT.fa](docs/fa/SECURITY_AUDIT.md) | [SECURITY](.github/SECURITY.md) · [SECURITY_AUDIT](docs/en/SECURITY_AUDIT.md) |
 
-**Multiple users per subscription.** The user count on a sale plan mints that many real secrets, each with its own link. Lowering the count, suspending or deleting recreates the container with exactly the remaining secrets — the removed link stops working immediately.
+همچنین: [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](.github/CONTRIBUTING.md) ·
+[CODE_OF_CONDUCT](.github/CODE_OF_CONDUCT.md) · [LICENSE](LICENSE) (MIT) ·
+[تست‌ها](docs/en/TESTING.md) · [پیکربندی](docs/en/CONFIGURATION.md) ·
+[فهرست قابلیت‌های نسخه پایتون و تصمیم‌های نگه‌داشتن/حذف](docs/en/FEATURE_INVENTORY.md) ·
+یونیت systemd اختیاری: `deploy/mtproxy-panel.service`
 
-**Domain instead of IP.** Create a DNS `A` record for your domain, then set **Public host** in Settings (or `PUBLIC_HOST` in `.env`). Links become `https://t.me/proxy?server=YOUR_DOMAIN&port=PORT&secret=…` — Telegram resolves the domain to this server, with no proxy-side configuration needed.
+## English summary
 
-**Sponsored proxies.** Register the running proxy with `@MTProxyBot` (`/newproxy`), paste the TAG it issues into the panel, and the container is recreated with it. A self-made TAG does not activate sponsored messages — availability and monetisation are controlled by Telegram.
+**MTProxy Panel** is a professional management panel for Telegram's
+**official MTProxy**, rewritten in Go + React (PostgreSQL + Redis, Docker
+Compose). It replaces the Python panel; existing data migrates with
+`scripts/migrate_from_python.py` keeping secrets, ports, expiries, admin
+hashes, API tokens and the sponsored TAG, so current `dd` links keep
+working.
 
-## ⌨️ CLI
+Highlights: sale-plan subscriptions (validity, volume, user count = real
+secrets, IP count, coefficient, custom port) with groups and bulk ops;
+real revocation by recreating the official container per port with exactly
+the active secret set; **every link in both IP and domain variants**;
+**sponsored proxy/TAG kept** with guided @MTProxyBot registration; live
+monitoring over WebSocket, per-port traffic, CSV export, health center,
+logs/audit, ports view; RBAC (4 roles, 9 permissions, per-admin switches
+and quotas), Argon2id + login lockout, API tokens; encrypted/scheduled
+backups with safety restore; full terminal CLI + interactive menu
+(`mtproxy menu`); Persian RTL default / English, dark/light.
 
-One command for everything, installed globally as both `mtproxy` and `MTProxy` (with `mtproxy-pro` kept as a legacy alias):
+Removed by owner decision: the Telegram notification bot and the
+FakeTLS/telemt engine (official MTProxy `dd` links only; legacy FakeTLS
+rows migrate to official with the same port/secret). Honest limits:
+traffic is metered per instance/port, not per user; max 16 active secrets
+per port; Docker is required on the server and socket access is
+host-root-equivalent by design; the panel serves HTTP — use
+`mtproxy ssl <domain>` or your own TLS reverse proxy for production.
 
-```bash
-mtproxy status                  # containers + panel version/health
-mtproxy version                 # build + panel/proxy ports
-mtproxy update                  # update panel + proxy to the latest build
-mtproxy port 3000               # change the panel port
-mtproxy password                # change a panel admin's password
-mtproxy ssl proxy.example.com   # Let's Encrypt HTTPS for the panel
-mtproxy ssl status              # certificate + live HTTPS check
-mtproxy ssl renew               # renew certificates now
-mtproxy host proxy.example.com  # domain used inside t.me links
-mtproxy access                  # panel URL, admin, initial credentials
-mtproxy env                     # .env with secrets masked
-mtproxy ports                   # which ports to open on the firewall
-mtproxy backups                 # list backups
-mtproxy backup                  # create a backup now
-mtproxy restore <name>          # restore a backup (safety backup first)
-mtproxy logs panel              # follow panel logs (or: logs proxy)
-mtproxy menu                    # interactive control menu
-mtproxy uninstall               # remove containers (data preserved)
+Quick start: `bash scripts/install.sh` on a clean Ubuntu/Debian server.
+Docs: [install](docs/en/INSTALL.md) · [migration](docs/en/MIGRATION.md) ·
+[upgrade](docs/en/UPGRADE.md) · [backup/restore](docs/en/BACKUP_RESTORE.md) ·
+[troubleshooting](docs/en/TROUBLESHOOTING.md) ·
+[architecture](docs/en/ARCHITECTURE.md) · [API](docs/en/API.md).
+
+## ساختار پروژه
+
+```
+mtproxy-go/
+├── panel/          # پنل مرکزی (Control Plane)
+│   ├── backend/    # بک‌اند Go (Gin): API، احراز هویت، نودها، بکاپ
+│   │   ├── cmd/server/
+│   │   └── internal/   # config, handlers, services, repositories, middleware, models, utils
+│   └── frontend/   # پنل React + TypeScript + Vite + Tailwind (فارسی RTL / انگلیسی)
+│       └── src/        # pages, components, lib
+├── node/           # سرور نود (Data Plane)
+│   └── agent/      # ایجنت سبک Go روی هر نود: کانتینر رسمی MTProxy، heartbeat، متریک
+│       ├── cmd/agent/
+│       └── internal/   # client, docker, metrics, state
+├── scripts/        # نصب، آپدیت، بکاپ، CLI ترمینال، نصب ایجنت، مهاجرت از نسخه پایتون
+├── deploy/         # واحد systemd و فایل‌های استقرار
+├── docs/           # مستندات: fa/ فارسی، en/ انگلیسی، screenshots/، assets/ و بنرها
+│   ├── MANIFEST.md # فهرست کامل فایل‌های پکیج
+│   └── SHA256SUMS  # چک‌سام SHA-256 همه فایل‌های پکیج
+├── .github/        # CI و قالب‌های مشارکت و امنیت
+├── docker-compose.yml
+├── .env.example
+├── CHANGELOG.md
+└── LICENSE
 ```
 
-Subscriptions and customers are managed in the web panel, not the terminal.
+## یکپارچگی پکیج
 
-## 🔌 API
-
-Versioned REST API under `/api/v1` — session cookie, HTTP Basic, or a personal API token. It covers proxy status and lifecycle, subscriptions CRUD with a real container re-apply on every change, traffic history with CSV export, audit log search, settings, and backups with restore. Full endpoint table: **[docs/API.md](docs/API.md)**. OpenAPI docs are intentionally disabled.
-
-## 📚 Documentation
-
-Every guide exists in English and Persian. Full index: **[docs/](docs/README.md)**.
-
-| Topic | English | فارسی |
-|---|---|---|
-| Installation | [docs/INSTALLATION.md](docs/INSTALLATION.md) | [نصب](docs/INSTALLATION.fa.md) |
-| Upgrading | [docs/UPGRADE.md](docs/UPGRADE.md) | [ارتقا](docs/UPGRADE.fa.md) |
-| API reference | [docs/API.md](docs/API.md) | [مرجع API](docs/API.fa.md) |
-| Backup & restore | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | [پشتیبان‌گیری](docs/BACKUP_RESTORE.fa.md) |
-| Troubleshooting | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | [عیب‌یابی](docs/TROUBLESHOOTING.fa.md) |
-| Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | [معماری](docs/ARCHITECTURE.fa.md) |
-| Security & audit | [.github/SECURITY.md](.github/SECURITY.md) · [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) | [امنیت](docs/SECURITY.fa.md) · [ممیزی](docs/AUDIT.fa.md) |
-
-## 🛡 Security
-
-- The panel opens with a real login page at `/login` and a signed, **HTTP-only** session cookie — it no longer relies on the browser's native Basic Auth popup.
-- Passwords are hashed with **Argon2id**; the Telegram bot token is encrypted at rest with Fernet; backups can be encrypted too.
-- **The panel can read the Docker socket** — treat it as root-equivalent: firewall it, use strong credentials, and keep it on a trusted network. Prefer `mtproxy ssl <domain>` or a TLS reverse proxy over plain HTTP.
-- Backups contain proxy secrets and password hashes. Keep them private.
-- Never commit `.env`, credentials, or live proxy links.
-
-## 🧪 Development
+چک‌سام SHA-256 همه فایل‌ها در `docs/SHA256SUMS` است؛ بعد از استخراج بررسی کنید:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt pytest
-cd backend
-pytest -q
+sha256sum -c docs/SHA256SUMS
 ```
 
-The suite covers authentication, health/readiness behaviour, validation, secret redaction and fixed Docker action arguments. It does not replace a real integration test on a server with Docker and free ports.
-
-Shortcuts for working on the code:
-
-```bash
-make venv     # create .venv and install backend/requirements.txt + ruff
-make test     # pytest
-make lint     # ruff, config lives in backend/pyproject.toml
-make check    # lint + shell syntax + tests (what CI runs)
-```
-
-CI runs three jobs: `pytest`, `ruff check` and a `bash -n` pass over `scripts/`.
-
-Scripts under `tools/dev/` are throwaway CDP helpers used while building the UI — not part of the product.
-
-## 🤝 Contributing
-
-Issues and pull requests are welcome — read [CONTRIBUTING](.github/CONTRIBUTING.md) and the [Code of conduct](.github/CODE_OF_CONDUCT.md) first, and keep secrets out of diffs.
-
-## 📄 License
-
-MIT — see [LICENSE](LICENSE).
-
-<div align="center">
-
-<sub>Built for people who run their own proxy infrastructure.</sub>
-
-</div>
+امضای اختیاری مانیفست توسط مالک (GPG/minisign) در
+[docs/en/SIGNING.md](docs/en/SIGNING.md) توضیح داده شده است.

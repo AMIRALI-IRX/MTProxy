@@ -14,7 +14,8 @@ participation to be welcoming and productive for everyone.
 
 - Harassment, insults, or discrimination of any kind.
 - Publishing other people's private information (including real proxy
-  secrets, credentials, or server addresses) without their consent.
+  secrets, credentials, backup files or server addresses) without their
+  consent.
 - Spam, self-promotion, or using project spaces to sell services.
 - Anything illegal in the maintainer's jurisdiction.
 

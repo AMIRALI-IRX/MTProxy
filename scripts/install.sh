@@ -1,234 +1,178 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
+# MTProxy Panel (Go) — installer for a clean Ubuntu/Debian VPS.
+# Installs Docker if missing, generates .env with fresh secrets (mode 600),
+# builds and starts the compose stack, verifies health, and prints the
+# panel URL + credentials ONCE. Safe to re-run: an existing .env is kept.
+set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-COMPOSE=(docker compose -f deployment/docker-compose.yml --env-file .env)
 
-if [[ $EUID -ne 0 ]]; then
-  echo "ERROR: Run this installer with sudo or as root." >&2
-  exit 1
+log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
+
+[ "$(uname -s)" = "Linux" ] || die "Linux only."
+command -v apt-get >/dev/null 2>&1 || die "Ubuntu/Debian (apt) required."
+SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+if ! command -v openssl >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+  log "Installing openssl/curl…"
+  $SUDO apt-get update -qq && $SUDO apt-get install -y -qq openssl curl ca-certificates
 fi
 
-cyan='\033[1;36m'; green='\033[1;32m'; yellow='\033[1;33m'; red='\033[1;31m'; reset='\033[0m'
-info() { printf "${cyan}•${reset} %s\n" "$1"; }
-ok() { printf "${green}✓${reset} %s\n" "$1"; }
-fail() { printf "${red}✗${reset} %s\n" "$1" >&2; exit 1; }
-
-valid_secrets_value() { [[ "$1" =~ ^[0-9a-f]{32}(,[0-9a-f]{32}){0,15}$ ]]; }
-get_env_value() { grep -E "^$1=" .env 2>/dev/null | cut -d= -f2-; }
-detect_public_host() {
-  local ip url
-  for url in https://api.ipify.org https://ifconfig.me/ip https://checkip.amazonaws.com; do
-    ip="$(curl -fsS --max-time 4 "$url" 2>/dev/null | tr -d '[:space:]' || true)"
-    if [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then printf '%s' "$ip"; return 0; fi
-  done
-  hostname -I 2>/dev/null | awk '{print $1}'
-}
-is_private_host() {
-  case "$1" in
-    10.*|192.168.*|172.16.*|172.17.*|172.18.*|172.19.*|172.2[0-9].*|172.3[0-1].*|127.*|100.6[4-9].*|100.[7-9][0-9].*|100.1[0-1][0-9].*|100.12[0-7].*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-print_links() {
-  local host port secrets i=1 item old_ifs="$IFS"
-  host="$(get_env_value PUBLIC_HOST)"; port="$(get_env_value MTPROXY_PORT)"; port="${port:-443}"
-  secrets="$(get_env_value MTPROXY_SECRET)"
-  IFS=','
-  for item in $secrets; do
-    echo "  Secret $i (secure, recommended): https://t.me/proxy?server=${host}&port=${port}&secret=dd${item}"
-    echo "  Secret $i (classic):             https://t.me/proxy?server=${host}&port=${port}&secret=${item}"
-    i=$((i+1))
-  done
-  IFS="$old_ifs"
-}
-tcp_probe() { timeout 3 bash -c "</dev/tcp/127.0.0.1/$1" 2>/dev/null; }
-
-# --- Standalone bootstrap -------------------------------------------------
-# When this script is NOT run from inside the project tree (the usual case
-# for the one-line install: curl -fsSL .../scripts/install.sh | sudo bash),
-# download the project from GitHub, unpack it into the install directory and
-# re-run the installer from there. An existing install (and its .env) in the
-# install directory is preserved, so re-running the one-liner upgrades in
-# place.
-if [[ ! -f "$ROOT/deployment/docker-compose.yml" && -z "${MTPROXY_BOOTSTRAPPED:-}" ]]; then
-  REPO_URL="${MTPROXY_REPO_URL:-https://github.com/AMIRALI-IRX/MTProxy}"
-  INSTALL_DIR="${MTPROXY_HOME:-/opt/mtproxy}"
-  printf "${cyan}•${reset} Standalone install: downloading MTProxy from %s ...\n" "$REPO_URL"
-  if ! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1; then
-    apt-get update && apt-get install -y ca-certificates curl tar || fail "curl and tar are required to download the project."
-  fi
-  TMP_DIR="$(mktemp -d)"
-  curl -fsSL --max-time 120 "$REPO_URL/archive/refs/heads/main.tar.gz" -o "$TMP_DIR/mtproxy.tar.gz" \
-    || fail "Download failed. Check the server's internet connection and retry."
-  mkdir -p "$INSTALL_DIR"
-  tar -xzf "$TMP_DIR/mtproxy.tar.gz" -C "$INSTALL_DIR" --strip-components=1 \
-    || fail "Could not unpack the downloaded project."
-  rm -rf "$TMP_DIR"
-  ok "Project downloaded to $INSTALL_DIR"
-  export MTPROXY_BOOTSTRAPPED=1
-  exec bash "$INSTALL_DIR/scripts/install.sh" "$@"
-fi
-
-printf "${cyan}\n╔══════════════════════════════════════════════════════╗\n║             MTProxy — Installer 3.0             ║\n╚══════════════════════════════════════════════════════╝${reset}\n\n"
-
-if ! command -v curl >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
-  info "Installing required utilities..."
-  apt-get update
-  apt-get install -y ca-certificates curl openssl
-fi
-
+# --- Docker -----------------------------------------------------------------
 if ! command -v docker >/dev/null 2>&1; then
-  info "Installing Docker and Compose..."
-  apt-get update
-  apt-get install -y ca-certificates curl openssl
-  if grep -qi ubuntu /etc/os-release; then
-    install -m 0755 -d /etc/apt/keyrings
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-    chmod a+r /etc/apt/keyrings/docker.asc
-    . /etc/os-release
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" >/etc/apt/sources.list.d/docker.list
-    apt-get update
-    apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  else
-    apt-get install -y docker.io docker-compose-v2 || apt-get install -y docker.io docker-compose-plugin
-  fi
+  log "Docker not found — installing from get.docker.com…"
+  curl -fsSL https://get.docker.com | $SUDO sh
 fi
+$SUDO systemctl enable --now docker >/dev/null 2>&1 || true
+docker compose version >/dev/null 2>&1 || die "Docker Compose v2 plugin missing. Install docker-compose-plugin and re-run."
+DOCKER="docker"; docker info >/dev/null 2>&1 || DOCKER="$SUDO docker"
 
-docker compose version >/dev/null || fail "Docker Compose is not available."
-if command -v systemctl >/dev/null 2>&1; then systemctl enable --now docker >/dev/null 2>&1 || true; fi
-DOCKER_GID="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || getent group docker | cut -d: -f3 || echo 999)"
-NEW_CREDS=0
-
-if [[ ! -f .env ]]; then
-  info "Creating secure .env configuration..."
-  PANEL_USERNAME="admin-$(openssl rand -hex 3)"
-  PANEL_PASSWORD="$(openssl rand -hex 20)"
-  # The official image requires exactly 16 bytes (32 lowercase hex characters).
-  MTPROXY_SECRET="$(openssl rand -hex 16)"
-  PUBLIC_HOST_VALUE="$(detect_public_host)"
-  [[ -n "$PUBLIC_HOST_VALUE" ]] || PUBLIC_HOST_VALUE="SERVER_IP"
-  cat >.env <<ENV
+# --- .env -------------------------------------------------------------------
+GENERATED=0
+[ ! -L .env ] || die ".env is a symlink; refusing to write secrets through it"
+validate_port() { # validate_port NAME VALUE
+  [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 65535 ] || die "$1 must be a port number (1-65535), got '$2'"
+}
+if [ -f .env ]; then
+  log ".env already exists — keeping it (delete it manually to regenerate)."
+else
+  log "Generating .env with fresh secrets…"
+  PANEL_USERNAME="${PANEL_USERNAME:-admin}"
+  [[ "$PANEL_USERNAME" =~ ^[A-Za-z0-9._-]+$ ]] || die "PANEL_USERNAME may only contain letters, digits, dot, underscore, dash"
+  validate_port PANEL_PORT "${PANEL_PORT:-8080}"
+  validate_port MTPROXY_PORT "${MTPROXY_PORT:-443}"
+  [ "${PANEL_PORT:-8080}" != "${MTPROXY_PORT:-443}" ] || die "PANEL_PORT and MTPROXY_PORT must differ (both ${PANEL_PORT:-8080})"
+  if [ -n "${MTPROXY_TAG:-}" ] && ! [[ "$MTPROXY_TAG" =~ ^[0-9a-fA-F]{32}$ ]]; then
+    die "MTPROXY_TAG must be empty or 32 hex characters (from @MTProxyBot)"
+  fi
+  case "${PUBLIC_HOST:-}" in
+    *[!A-Za-z0-9.-]*) die "PUBLIC_HOST must be a bare domain or IP (no scheme/port/path)" ;;
+  esac
+  PANEL_PASSWORD="$(openssl rand -base64 18 | tr -d '/+=' | head -c 20)"
+  PANEL_ENC_KEY="$(openssl rand -hex 32)"
+  POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+  DOCKER_GID="$(getent group docker | cut -d: -f3 || echo 999)"
+  LOCAL_NODE_TOKEN="$(openssl rand -hex 24)"
+  SERVER_IP="${SERVER_IP:-$(curl -fsS4 --max-time 5 https://api.ipify.org 2>/dev/null || true)}"
+  case "$SERVER_IP" in
+    10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|127.*|169.254.*|""|*[!0-9.]*)
+      if [ -n "$SERVER_IP" ]; then warn "Detected SERVER_IP '$SERVER_IP' is not a public IPv4; leaving it empty (set it in panel Settings)."; fi
+      SERVER_IP="" ;;
+  esac
+  umask 077
+  cat > .env <<EOF
 PANEL_USERNAME=$PANEL_USERNAME
 PANEL_PASSWORD=$PANEL_PASSWORD
-MTPROXY_SECRET=$MTPROXY_SECRET
-MTPROXY_TAG=
-MTPROXY_PORT=443
-PUBLIC_HOST=$PUBLIC_HOST_VALUE
+PANEL_PORT=${PANEL_PORT:-8080}
 PANEL_BIND=0.0.0.0
-PANEL_PORT=3000
+COOKIE_SECURE=false
+SESSION_TTL_HOURS=12
+SERVER_IP=$SERVER_IP
+PUBLIC_HOST=${PUBLIC_HOST:-$SERVER_IP}
+MTPROXY_PORT=${MTPROXY_PORT:-443}
+MTPROXY_CONTAINER=mtproxy-official
+MTPROXY_TAG=${MTPROXY_TAG:-}
+PANEL_ENC_KEY=$PANEL_ENC_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+POSTGRES_DB=mtproxy
+POSTGRES_USER=mtproxy
 DOCKER_GID=$DOCKER_GID
-ENV
+LOCAL_NODE_TOKEN=$LOCAL_NODE_TOKEN
+TZ=${TZ:-Asia/Tehran}
+PANEL_VERSION=0.0.1
+EOF
   chmod 600 .env
-  mkdir -p config
-  printf 'main	%s	%s
-' "$MTPROXY_SECRET" "$(date +%F)" > config/users.tsv
-  chmod 600 config/users.tsv
-  NEW_CREDS=1
-else
-  grep -q '^DOCKER_GID=' .env || printf '\nDOCKER_GID=%s\n' "$DOCKER_GID" >> .env
-  grep -q '^PANEL_BIND=' .env || printf 'PANEL_BIND=0.0.0.0\n' >> .env
-  grep -q '^PUBLIC_HOST=' .env || printf 'PUBLIC_HOST=%s\n' "$(detect_public_host)" >> .env
-  CURRENT_SECRET="$(get_env_value MTPROXY_SECRET)"
-  if ! valid_secrets_value "$CURRENT_SECRET"; then
-    cp .env "backups/env-before-secret-repair-$(date +%Y%m%d-%H%M%S).bak"
-    sed -i '/^MTPROXY_SECRET=/d' .env
-    printf 'MTPROXY_SECRET=%s\n' "$(openssl rand -hex 16)" >> .env
-    echo "WARNING: Replaced an invalid legacy MTProxy secret; the proxy link has changed."
-  fi
-  chmod 600 .env
+  GENERATED=1
 fi
-
-valid_env() {
-  grep -Eq '^PANEL_USERNAME=.{1,}$' .env &&
-  grep -Eq '^PANEL_PASSWORD=.{20,}$' .env &&
-  valid_secrets_value "$(get_env_value MTPROXY_SECRET)" &&
-  grep -Eq '^PANEL_BIND=(0\.0\.0\.0|127\.0\.0\.1|[0-9A-Za-z:.]+)$' .env &&
-  grep -Eq '^PANEL_PORT=[0-9]+$' .env &&
-  grep -Eq '^PUBLIC_HOST=.+$' .env
+# .env is parsed, never sourced: values may contain $ or spaces and
+# sourcing would execute them.
+env_get() {
+  [ -f .env ] || return 0
+  local raw
+  raw="$(grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+  case "$raw" in
+    \'*\') raw="${raw:1:${#raw}-2}" ;;
+    \"*\") raw="${raw:1:${#raw}-2}" ;;
+  esac
+  printf '%s' "$raw"
 }
-valid_env || fail "Invalid .env. Set PANEL_USERNAME, a 20+ character PANEL_PASSWORD, MTPROXY_SECRET, PANEL_BIND, and a numeric PANEL_PORT."
+env_set() { # env_set KEY VALUE (simple values only: tokens, gids)
+  local key="$1" val="$2" tmp
+  tmp="$(mktemp .env.tmp.XXXXXX)"
+  grep -v "^${key}=" .env > "$tmp" || true
+  printf '%s=%s\n' "$key" "$val" >> "$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" .env
+}
 
-mkdir -p backups
-chmod 700 backups
-info "Validating Docker Compose configuration..."
-"${COMPOSE[@]}" config >/dev/null
-info "Building the panel and starting MTProxy..."
-"${COMPOSE[@]}" up -d --build
-info "Waiting for services to become ready..."
-for _ in $(seq 1 30); do
-  if docker inspect --format '{{.State.Running}}' mtproxy-pro 2>/dev/null | grep -qx true; then break; fi
-  sleep 1
+chmod 600 .env
+if [ -z "$(env_get LOCAL_NODE_TOKEN)" ]; then
+  log "Adding LOCAL_NODE_TOKEN for the local node agent…"
+  env_set LOCAL_NODE_TOKEN "$(openssl rand -hex 24)"
+fi
+# DOCKER_GID must match the host docker group or the local agent cannot
+# open docker.sock; refresh it when Docker was reinstalled.
+ACTUAL_DOCKER_GID="$(getent group docker 2>/dev/null | cut -d: -f3 || true)"
+if [ -n "$ACTUAL_DOCKER_GID" ] && [ "$(env_get DOCKER_GID)" != "$ACTUAL_DOCKER_GID" ]; then
+  log "Updating DOCKER_GID in .env to $ACTUAL_DOCKER_GID (host docker group)…"
+  env_set DOCKER_GID "$ACTUAL_DOCKER_GID"
+fi
+
+# Refuse to start with missing/placeholder secrets: a copied
+# .env.example would otherwise boot with publicly known credentials.
+for key in PANEL_USERNAME PANEL_PASSWORD PANEL_ENC_KEY POSTGRES_PASSWORD; do
+  val="$(env_get "$key")"
+  [ -n "$val" ] || die ".env is missing $key. Fix .env (see .env.example) or delete it and re-run to regenerate."
+  case "$val" in
+    *CHANGE_ME*) die ".env still contains the placeholder for $key. Replace it with a real secret (see .env.example) or delete .env and re-run." ;;
+  esac
 done
-"${COMPOSE[@]}" ps
+[[ "$(env_get PANEL_ENC_KEY)" =~ ^[0-9a-fA-F]{64}$ ]] || die "PANEL_ENC_KEY in .env must be 64 hex characters (openssl rand -hex 32)"
+PANEL_USERNAME="$(env_get PANEL_USERNAME)"
+PANEL_PORT="$(env_get PANEL_PORT)"; PANEL_PORT="${PANEL_PORT:-8080}"
+MTPROXY_PORT="$(env_get MTPROXY_PORT)"; MTPROXY_PORT="${MTPROXY_PORT:-443}"
+PUBLIC_HOST="$(env_get PUBLIC_HOST)"
+SERVER_IP="$(env_get SERVER_IP)"
+validate_port PANEL_PORT "$PANEL_PORT"
+validate_port MTPROXY_PORT "$MTPROXY_PORT"
+[ "$PANEL_PORT" != "$MTPROXY_PORT" ] || die "PANEL_PORT and MTPROXY_PORT in .env must differ (both $PANEL_PORT)"
 
-PANEL_PORT_VALUE="$(grep '^PANEL_PORT=' .env | cut -d= -f2-)"
-PANEL_BIND_VALUE="$(grep '^PANEL_BIND=' .env | cut -d= -f2-)"
-SERVER_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-[[ -n "$SERVER_IP" ]] || SERVER_IP="SERVER_IP"
-PUBLIC_HOST_VALUE="$(get_env_value PUBLIC_HOST)"
-[[ -n "$PUBLIC_HOST_VALUE" ]] && SERVER_IP="$PUBLIC_HOST_VALUE"
-[[ "$PANEL_BIND_VALUE" == "127.0.0.1" ]] && PANEL_URL="http://127.0.0.1:${PANEL_PORT_VALUE}" || PANEL_URL="http://${SERVER_IP}:${PANEL_PORT_VALUE}"
-PANEL_USERNAME="$(grep '^PANEL_USERNAME=' .env | cut -d= -f2-)"
-PANEL_PASSWORD="$(grep '^PANEL_PASSWORD=' .env | cut -d= -f2-)"
-printf "\n${green}╔══════════════════════════════════════════════════════╗\n║                 PANEL ACCESS DETAILS                 ║\n╠══════════════════════════════════════════════════════╣\n║ Username: %-43s║\n║ Password: %-43s║\n╚══════════════════════════════════════════════════════╝${reset}\n" "$PANEL_USERNAME" "$PANEL_PASSWORD"
-printf "${green}Panel URL: ${PANEL_URL}${reset}\n"
-echo "Control menu: sudo bash scripts/menu.sh"
-
-cat >/usr/local/bin/MTProxy <<LAUNCHER
-#!/usr/bin/env bash
-exec bash "$ROOT/scripts/menu.sh" "\$@"
-LAUNCHER
-chmod 0755 /usr/local/bin/MTProxy
-
-cat >/usr/local/bin/mtproxy-pro <<CLILAUNCHER
-#!/usr/bin/env bash
-exec bash "$ROOT/scripts/mtproxy.sh" "\$@"
-CLILAUNCHER
-chmod 0755 /usr/local/bin/mtproxy-pro
-
-cat >/usr/local/bin/mtproxy <<ALIASLAUNCHER
-#!/usr/bin/env bash
-exec bash "$ROOT/scripts/mtproxy.sh" "\$@"
-ALIASLAUNCHER
-chmod 0755 /usr/local/bin/mtproxy
-
-if ! docker inspect --format '{{.State.Running}}' mtproxy-pro 2>/dev/null | grep -qx true; then
-  docker logs --tail 80 mtproxy-pro 2>&1 || true
-  fail "MTProxy is not running. Review the logs with: sudo bash scripts/logs.sh mtproxy"
+# --- Firewall hint (never changes rules silently) ---------------------------
+if command -v ufw >/dev/null 2>&1 && $SUDO ufw status 2>/dev/null | grep -q "Status: active"; then
+  warn "ufw is active. Open the panel + proxy ports yourself if needed:"
+  warn "  sudo ufw allow ${PANEL_PORT:-8080}/tcp && sudo ufw allow ${MTPROXY_PORT:-443}/tcp"
 fi
 
-PANEL_PORT_VALUE="$(grep '^PANEL_PORT=' .env | cut -d= -f2-)"
-if ! curl -fsS --max-time 5 "http://127.0.0.1:${PANEL_PORT_VALUE}/health" >/dev/null || ! curl -fsS --max-time 5 "http://127.0.0.1:${PANEL_PORT_VALUE}/ready" | grep -q '"ok":true'; then
-  docker logs --tail 80 mtproxy-pro-panel 2>&1 || true
-  fail "Panel health check failed. Installation was not marked as complete."
+# --- Start + verify ----------------------------------------------------------
+log "Building and starting the stack (first build can take a few minutes)…"
+$DOCKER compose up -d --build
+
+log "Waiting for panel health…"
+ok=0
+for _ in $(seq 1 60); do
+  if curl -fsS --max-time 3 "http://127.0.0.1:${PANEL_PORT:-8080}/api/v1/health" >/dev/null 2>&1; then ok=1; break; fi
+  sleep 3
+done
+[ "$ok" = 1 ] || { $DOCKER compose ps; die "Panel did not become healthy. Check: scripts/logs.sh"; }
+
+if ! $DOCKER compose ps --status running --services 2>/dev/null | grep -qx agent; then
+  warn "Local agent container is not running — proxies on this host will not start."
+  warn "Check: $DOCKER compose logs agent   (common cause: DOCKER_GID / LOCAL_NODE_TOKEN in .env)"
 fi
-ok "Panel health checks passed."
-PROXY_PORT_VALUE="$(get_env_value MTPROXY_PORT)"; PROXY_PORT_VALUE="${PROXY_PORT_VALUE:-443}"
-if tcp_probe "$PROXY_PORT_VALUE"; then
-  ok "MTProxy port ${PROXY_PORT_VALUE} accepts TCP connections locally."
+
+HOST="${PUBLIC_HOST:-${SERVER_IP:-$(hostname -I | awk '{print $1}')}}"
+echo
+log "MTProxy Panel is up."
+echo "  Panel URL : http://${HOST}:${PANEL_PORT:-8080}/"
+if [ "$GENERATED" = 1 ]; then
+  echo "  Username  : $PANEL_USERNAME"
+  echo "  Password  : ${PANEL_PASSWORD:-}"
+  echo "  (shown once — stored only in $ROOT/.env, mode 600. Save it now.)"
 else
-  docker logs --tail 80 mtproxy-pro 2>&1 || true
-  fail "MTProxy container is running but port ${PROXY_PORT_VALUE} does not accept local TCP connections."
+  echo "  Username  : ${PANEL_USERNAME:-admin}  (password: see .env)"
 fi
-PUBLIC_HOST_VALUE="$(get_env_value PUBLIC_HOST)"
-if is_private_host "$PUBLIC_HOST_VALUE"; then
-  echo "WARNING: PUBLIC_HOST (${PUBLIC_HOST_VALUE}) is a private/LAN address; the links below work only on the local network or a VPN."
-  echo "For internet users, set PUBLIC_HOST in .env to the server public IP (or a domain pointing to it) and rerun the installer."
-fi
-printf "\n${green}MTProxy connection links (host: %s):${reset}\n" "$PUBLIC_HOST_VALUE"
-print_links
-[[ "$NEW_CREDS" == 1 ]] || echo "Existing credentials were preserved and displayed above."
-
-printf "\n${green}Panel URL: ${PANEL_URL}${reset}\n"
-if [[ "$PANEL_BIND_VALUE" == "127.0.0.1" ]]; then
-  echo "SSH tunnel: ssh -L ${PANEL_PORT_VALUE}:127.0.0.1:${PANEL_PORT_VALUE} root@${SERVER_IP}"
-else
-  echo "Firewall tip: allow TCP ${PANEL_PORT_VALUE} only from trusted IPs when possible."
-fi
-echo "Service status: sudo bash scripts/status.sh"
-echo "Live logs:     sudo bash scripts/logs.sh"
-echo "Control menu:  sudo bash scripts/menu.sh"
-echo "Global command: MTProxy"
-echo "Note: Subscriptions and customers are managed in the web panel. Terminal management: mtproxy (update, port, password, ssl, backups, restore)."
+echo "  Proxy port: ${MTPROXY_PORT:-443}/tcp — open it in your firewall/security group."
+echo "  Next      : create a proxy in the panel; optionally set a domain + HTTPS"
+echo "              (docs/fa/INSTALL.md) and the sponsored TAG (@MTProxyBot)."

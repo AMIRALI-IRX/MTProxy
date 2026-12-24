@@ -1,40 +1,41 @@
-# Documentation
+# مستندات MTProxy Panel
 
-Everything you need to run, upgrade and troubleshoot the panel. Every English
-guide has a Persian counterpart (`*.fa.md`).
+همه سندها در دو پوشه‌اند: [`fa/`](fa/) فارسی و [`en/`](en/) انگلیسی.
+اسکرین‌شات‌های واقعی پنل در [`screenshots/`](screenshots/)، لوگوها در
+[`assets/`](assets/) و بنرها همین‌جا (`banner.png` و `banner-github.png`).
 
-## Setup
+## شروع و عملیات
 
-| Topic | English | فارسی |
-|---|---|---|
-| Install on Ubuntu/Debian | [INSTALLATION.md](INSTALLATION.md) | [نصب](INSTALLATION.fa.md) |
-| Upgrade in place | [UPGRADE.md](UPGRADE.md) | [ارتقا](UPGRADE.fa.md) |
-| Post-install checklist | — | [POST_INSTALL.fa.md](POST_INSTALL.fa.md) |
-| Troubleshooting | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | [عیب‌یابی](TROUBLESHOOTING.fa.md) |
+- نصب: [فارسی](fa/INSTALL.md) · [English](en/INSTALL.md)
+- [سیستم چندنودی و افزودن نود](fa/NODES.md)
+- ارتقا: [فارسی](fa/UPGRADE.md) · [English](en/UPGRADE.md)
+- مهاجرت از نسخه پایتون: [فارسی](fa/MIGRATION.md) · [English](en/MIGRATION.md)
+- بکاپ و بازیابی: [فارسی](fa/BACKUP_RESTORE.md) · [English](en/BACKUP_RESTORE.md)
+- عیب‌یابی: [فارسی](fa/TROUBLESHOOTING.md) · [English](en/TROUBLESHOOTING.md)
 
-## Reference
+## فنی
 
-| Topic | English | فارسی |
-|---|---|---|
-| Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) | [معماری](ARCHITECTURE.fa.md) |
-| HTTP API | [API.md](API.md) | [مرجع API](API.fa.md) |
-| Backup & restore | [BACKUP_RESTORE.md](BACKUP_RESTORE.md) | [پشتیبان‌گیری](BACKUP_RESTORE.fa.md) |
-| Security audit | [SECURITY_AUDIT.md](SECURITY_AUDIT.md) | [ممیزی امنیتی](AUDIT.fa.md) |
-| Release history | [CHANGELOG.md](CHANGELOG.md) | — |
+- معماری: [فارسی](fa/ARCHITECTURE.md) · [English](en/ARCHITECTURE.md)
+- API: [فارسی](fa/API.md) · [English](en/API.md) ·
+  [قرارداد دقیق بک‌اند ⇄ فرانت‌اند](en/API_CONTRACT.md)
+- [پیکربندی و نگاشت کلیدهای قدیمی](en/CONFIGURATION.md)
+- [تست‌ها](en/TESTING.md)
+- [موجودی قابلیت‌های نسخه پایتون و تصمیم‌های نگه‌داشتن/حذف](en/FEATURE_INVENTORY.md)
+- ممیزی امنیتی: [فارسی](fa/SECURITY_AUDIT.md) · [English](en/SECURITY_AUDIT.md)
+- [امضای مانیفست توسط مالک](en/SIGNING.md)
+- [فهرست کامل فایل‌های پکیج](MANIFEST.md) · چک‌سام‌ها: `SHA256SUMS`
 
-Project policy lives in [`.github/`](../.github): the [security policy](../.github/SECURITY.md),
-[contributing guide](../.github/CONTRIBUTING.md) and [code of conduct](../.github/CODE_OF_CONDUCT.md).
+## ساختار پروژه
 
-## Where things live
-
-```text
-backend/     FastAPI panel — routes, auth, engines, monitoring, UI templates
-config/      config.example.yaml
-deployment/  docker-compose.yml
-docs/        this documentation (+ screenshots/)
-scripts/     install, update, status, logs, menu, uninstall
-tools/       throwaway dev helpers (not part of the product)
 ```
-
-Runtime data (`panel-data` volume, `backups/`) is created on the server and
-never committed.
+panel/      پنل مرکزی (Control Plane)
+  backend/    بک‌اند مرکزی Go (Gin + PostgreSQL + Redis)
+              مایگریشن‌های SQL: panel/backend/internal/repositories/migrations/
+  frontend/   پنل React + TypeScript + Vite + Tailwind
+node/       سرور نود (Data Plane)
+  agent/      ایجنت نود Go — برنامه جدا روی هر سرور نود، مدیریت کانتینر رسمی MTProxy
+scripts/    نصب پنل، نصب ایجنت، CLI ترمینال، بکاپ، مهاجرت
+deploy/     واحد systemd پنل
+docs/       مستندات (fa/ و en/)، اسکرین‌شات‌ها، بنرها
+.github/    CI و قالب‌های مشارکت و امنیت
+```
