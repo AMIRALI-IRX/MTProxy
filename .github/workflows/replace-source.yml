@@ -1,0 +1,66 @@
+name: Replace source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/replace-source.yml"
+      - ".replace-source/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: replace-source
+  cancel-in-progress: false
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Replace the whole tree with the new source
+        env:
+          EXPECTED_SHA256: "23a56780b71974f343cc4ddac9f05869ef377f97d469c204c6c934b8c813c820"
+          TRIGGER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # Refuse to run against a moved branch (stale re-runs must not
+          # overwrite newer commits).
+          git fetch origin main
+          REMOTE_HEAD="$(git rev-parse origin/main)"
+          if [ "$REMOTE_HEAD" != "$TRIGGER_SHA" ]; then
+            echo "main has moved ($REMOTE_HEAD != $TRIGGER_SHA); aborting."
+            exit 1
+          fi
+
+          # Reassemble and verify the new source archive.
+          cat .replace-source/chunk-*.b64 | base64 -d > /tmp/source.zip
+          echo "$EXPECTED_SHA256  /tmp/source.zip" | sha256sum -c -
+          mkdir -p /tmp/new
+          unzip -q /tmp/source.zip -d /tmp/new
+          SRC=/tmp/new/MTProxy
+          COUNT="$(find "$SRC" -type f | wc -l | tr -d ' ')"
+          echo "New source files: $COUNT"
+          [ "$COUNT" = "183" ]
+          [ -f "$SRC/README.md" ]
+          [ ! -f "$SRC/.env" ]
+
+          # Delete everything currently in the repository, then copy the
+          # new source in its place. History (and the old version) stays.
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          cp -a "$SRC"/. ./
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          echo "Added:   $(git diff --cached --name-status | grep -c '^A' || true)"
+          echo "Updated: $(git diff --cached --name-status | grep -c '^M' || true)"
+          echo "Deleted: $(git diff --cached --name-status | grep -c '^D' || true)"
+          echo "Files in new tree: $(git ls-files | wc -l | tr -d ' ')"
+          git commit -m "Complete source replacement with new MTProxy version"
+          git push origin HEAD:main
